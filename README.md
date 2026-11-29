@@ -66,7 +66,8 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
   delivery's bytes. No signature, no content type: the shape is sniffed,
   JSON if it starts with `{`, a slash command's form otherwise. It never
   throws.
-- `SlackEvent` (sealed; `SlackMessage`, `SlackReactionAdded`,
+- `SlackEvent` (sealed; `SlackMessage`, `SlackMessageEdited`,
+  `SlackMessageDeleted`, `SlackReactionAdded`,
   `SlackReactionRemoved`, `SlackCommand`): Slack's own record of what
   happened, with typed fields so no consumer reads Slack's maps by key.
   It carries content directly (a message's text, a reaction's emoji, a

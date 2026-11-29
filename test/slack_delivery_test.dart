@@ -314,6 +314,163 @@ void main() {
     });
   });
 
+  group('edits and deletes', () {
+    // Slack's documented message_changed: no top-level user or thread_ts;
+    // the message as it now stands is under `message`, keeping its own ts.
+    Map<String, Object?> edit({
+      Map<String, Object?> message = const {},
+      Map<String, Object?>? previous,
+    }) => {
+      'type': 'message',
+      'subtype': 'message_changed',
+      'hidden': true,
+      'channel': 'C1',
+      'channel_type': 'channel',
+      'ts': '1358878755.000001',
+      'message': {
+        'type': 'message',
+        'user': 'U1',
+        'text': 'Hello, world!',
+        'ts': '1355517523.000005',
+        'edited': {'user': 'U2', 'ts': '1358878755.000001'},
+        ...message,
+      },
+      'previous_message': ?previous,
+    };
+
+    // Slack's documented message_deleted: the gone message's ts is
+    // `deleted_ts`, and nothing names who deleted it.
+    Map<String, Object?> delete({Map<String, Object?>? previous}) => {
+      'type': 'message',
+      'subtype': 'message_deleted',
+      'hidden': true,
+      'channel': 'C1',
+      'channel_type': 'channel',
+      'ts': '1358878755.000001',
+      'deleted_ts': '1358878749.000002',
+      'previous_message': ?previous,
+    };
+
+    SlackMessageEdited? edited(Map<String, Object?> event) =>
+        slackRecordedEvent(eventCallback(event)) as SlackMessageEdited?;
+    SlackMessageDeleted? deleted(Map<String, Object?> event) =>
+        slackRecordedEvent(eventCallback(event)) as SlackMessageDeleted?;
+
+    test('an edit is read from the message it holds, not the outer event', () {
+      final e = edited(
+        edit(previous: {'text': 'Helo', 'ts': '1355517523.000005'}),
+      )!;
+      expect(e.workspace, 'T1');
+      expect(e.channel, 'C1');
+      expect(e.channelType, SlackChannelType.channel);
+      expect(e.deliveredForUser, 'UBOT');
+      expect(e.messageTs, '1355517523.000005');
+      expect(e.threadTs, '1355517523.000005');
+      expect(e.editTs, '1358878755.000001');
+      expect(e.author, 'U1');
+      expect(e.editedBy, 'U2');
+      expect(e.text, 'Hello, world!');
+      expect(e.previousText, 'Helo');
+      expect(e.rawEvent['subtype'], 'message_changed');
+    });
+
+    test('an edit of a reply anchors on the reply\'s thread_ts', () {
+      final e = edited(edit(message: {'thread_ts': '1.1'}))!;
+      expect(e.threadTs, '1.1');
+      expect(e.rawThreadTs, '1.1');
+      expect(e.messageTs, '1355517523.000005');
+    });
+
+    test('an edit of a top-level message anchors on its own ts', () {
+      final e = edited(edit())!;
+      expect(e.threadTs, '1355517523.000005');
+      expect(e.rawThreadTs, isNull);
+    });
+
+    test('an edit with no text (attachments only) is still read', () {
+      final e = edited(edit(message: {'text': null}))!;
+      expect(e.text, isNull);
+      expect(e.messageTs, '1355517523.000005');
+    });
+
+    test('an edit with no `edited` takes its time from the outer ts', () {
+      final e = edited(edit(message: {'edited': null}))!;
+      expect(e.editTs, '1358878755.000001');
+      expect(e.editedBy, isNull);
+    });
+
+    test('a bot\'s edit has a bot_id and no author', () {
+      final e = edited(edit(message: {'user': null, 'bot_id': 'B1'}))!;
+      expect(e.author, isNull);
+      expect(e.botId, 'B1');
+    });
+
+    test('an edit with no message, no message.ts, or no time is malformed', () {
+      expect(
+        readSlackDelivery(eventCallback({...edit(), 'message': null})),
+        isA<SlackMalformed>(),
+      );
+      expect(
+        readSlackDelivery(eventCallback(edit(message: {'ts': null}))),
+        isA<SlackMalformed>(),
+      );
+      expect(
+        readSlackDelivery(
+          eventCallback({
+            ...edit(message: {'edited': null}),
+            'ts': null,
+          }),
+        ),
+        isA<SlackMalformed>(),
+      );
+    });
+
+    test('a delete names the gone message and when it went, not who', () {
+      final d = deleted(delete())!;
+      expect(d.workspace, 'T1');
+      expect(d.channel, 'C1');
+      expect(d.channelType, SlackChannelType.channel);
+      expect(d.deletedTs, '1358878749.000002');
+      expect(d.deletionTs, '1358878755.000001');
+      expect(d.previousAuthor, isNull);
+      expect(d.previousText, isNull);
+      expect(d.rawEvent['subtype'], 'message_deleted');
+    });
+
+    test('a delete with no previous_message does not know its thread', () {
+      expect(deleted(delete())!.threadTs, isNull);
+    });
+
+    test('a delete of a top-level message anchors on deleted_ts', () {
+      final d = deleted(
+        delete(
+          previous: {'user': 'U1', 'text': 'bye', 'ts': '1358878749.000002'},
+        ),
+      )!;
+      expect(d.threadTs, '1358878749.000002');
+      expect(d.previousAuthor, 'U1');
+      expect(d.previousText, 'bye');
+    });
+
+    test('a delete of a reply anchors on its thread_ts', () {
+      final d = deleted(
+        delete(previous: {'ts': '1358878749.000002', 'thread_ts': '1.1'}),
+      )!;
+      expect(d.threadTs, '1.1');
+    });
+
+    test('a delete with no deleted_ts or no ts is malformed', () {
+      expect(
+        readSlackDelivery(eventCallback({...delete(), 'deleted_ts': null})),
+        isA<SlackMalformed>(),
+      );
+      expect(
+        readSlackDelivery(eventCallback({...delete(), 'ts': null})),
+        isA<SlackMalformed>(),
+      );
+    });
+  });
+
   group('not events', () {
     test('url_verification is a handshake, and no event', () {
       final bytes = json({'type': 'url_verification', 'challenge': 'xyz'});

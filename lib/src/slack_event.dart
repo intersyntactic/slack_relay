@@ -86,12 +86,11 @@ enum SlackChannelType {
 
 /// A message's `subtype`, the kinds Slack documents. A subtype Slack sends
 /// that isn't named here is [unnamed]; its wire name is still in
-/// [SlackMessage.rawEvent].
+/// [SlackMessage.rawEvent]. Not `message_changed` or `message_deleted`,
+/// which are [SlackMessageEdited] and [SlackMessageDeleted].
 enum SlackMessageSubtype {
   botMessage('bot_message'),
   meMessage('me_message'),
-  messageChanged('message_changed'),
-  messageDeleted('message_deleted'),
   messageReplied('message_replied'),
   threadBroadcast('thread_broadcast'),
   fileShare('file_share'),
@@ -134,11 +133,8 @@ enum SlackMessageSubtype {
   }
 }
 
-/// An `app_mention` or plain `message`. Covers every subtype Slack sends
-/// under `message` — a plain send, `message_changed`, `message_deleted`, and
-/// anything not yet named — since the gate forwards them faithfully rather
-/// than resolving an edit or deletion against prior state, which needs a
-/// mirror lookup this layer doesn't have.
+/// An `app_mention` or plain `message`, of any subtype but an edit or a
+/// delete, named or not.
 final class SlackMessage extends SlackEvent {
   const SlackMessage({
     required super.workspace,
@@ -185,9 +181,107 @@ final class SlackMessage extends SlackEvent {
   /// [threadTs]. Null when the message was top-level.
   final String? rawThreadTs;
 
-  /// The full inner event, unread by the gate, for a subtype no typed field
-  /// here covers — `message_changed`'s `message`/`previous_message`,
-  /// `message_deleted`'s `deleted_ts`, and anything not yet named.
+  /// The full inner event, for a subtype no typed field here covers.
+  final Map<String, Object?> rawEvent;
+}
+
+/// A `message_changed`: a message edited. Slack nests the message as it now
+/// stands under `event.message`, which keeps the original's `ts`, so every
+/// field but [editTs] is read from there.
+final class SlackMessageEdited extends SlackEvent {
+  const SlackMessageEdited({
+    required super.workspace,
+    required super.channel,
+    super.enterprise,
+    super.deliveredForUser,
+    required this.threadTs,
+    this.rawThreadTs,
+    required this.messageTs,
+    required this.editTs,
+    this.author,
+    this.botId,
+    this.editedBy,
+    this.channelType,
+    this.text,
+    this.previousText,
+    this.rawEvent = const {},
+  });
+
+  /// The conversation anchor, by [SlackMessage.threadTs]'s rule: the edited
+  /// message's `thread_ts` when it is a reply, its own ts when not. Unlike
+  /// [SlackMessageDeleted.threadTs] it is never null, since `message` is a
+  /// whole message, which carries `thread_ts` as a plain one does; Slack's
+  /// edit docs show no reply, though. [rawThreadTs] says which it was.
+  final String threadTs;
+
+  /// `message.thread_ts` exactly as Slack sent it; null when absent.
+  final String? rawThreadTs;
+
+  /// The `ts` of the message edited, which an edit doesn't change.
+  final String messageTs;
+
+  /// When it was edited: `message.edited.ts`, else the event's own `ts`.
+  final String editTs;
+
+  /// Who posted the message; null for a bot's.
+  final String? author;
+
+  /// The `bot_id` of the bot that posted it; null when a person did.
+  final String? botId;
+
+  /// Who edited it, from `message.edited.user`, when Slack says.
+  final String? editedBy;
+
+  final SlackChannelType? channelType;
+
+  /// The text as it now stands.
+  final String? text;
+
+  /// The text before, from `previous_message`, when Slack sends it.
+  final String? previousText;
+
+  /// The full inner event, `message` and `previous_message` included.
+  final Map<String, Object?> rawEvent;
+}
+
+/// A `message_deleted`: a message gone. Slack names no one who deleted it.
+final class SlackMessageDeleted extends SlackEvent {
+  const SlackMessageDeleted({
+    required super.workspace,
+    required super.channel,
+    super.enterprise,
+    super.deliveredForUser,
+    required this.deletedTs,
+    required this.deletionTs,
+    this.threadTs,
+    this.previousAuthor,
+    this.previousText,
+    this.channelType,
+    this.rawEvent = const {},
+  });
+
+  /// The `ts` of the message deleted.
+  final String deletedTs;
+
+  /// When it was deleted: the event's own `ts`.
+  final String deletionTs;
+
+  /// The conversation anchor, read from `previous_message` by
+  /// [SlackMessage.threadTs]'s rule. Null when Slack sent no
+  /// `previous_message`, since then nothing says whether the message was a
+  /// reply: placing it needs a lookup by `(channel, deletedTs)`, which is
+  /// the consumer's.
+  final String? threadTs;
+
+  /// Who posted the message, from `previous_message`, when Slack says.
+  final String? previousAuthor;
+
+  /// Its text, from `previous_message`, when Slack sends it.
+  final String? previousText;
+
+  final SlackChannelType? channelType;
+
+  /// The full inner event, `previous_message` included.
   final Map<String, Object?> rawEvent;
 }
 
