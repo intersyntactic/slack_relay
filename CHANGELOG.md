@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- **Breaking:** on is_docking_station_api ^0.15.0 and is_relay ^0.11.0. No
+  code change; nothing here uses the admission placements, the decision
+  entry kind or the trajectory-follower reader that 0.15.0 reshapes, and
+  a relay's entries are byte-for-byte the same under both.
+
 ## 0.9.0
 
 - **Breaking:** on is_docking_station_api ^0.14.0 and is_relay ^0.10.0,
