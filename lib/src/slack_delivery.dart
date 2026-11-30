@@ -227,6 +227,12 @@ SlackDelivery _event(
   }
   final channel = _nonEmpty(event, 'channel');
   if (channel == null) return const SlackMalformed('event missing channel');
+  switch (event) {
+    case {'subtype': 'message_changed'}:
+      return _edited(event, team, channel, enterprise, deliveredForUser);
+    case {'subtype': 'message_deleted'}:
+      return _deleted(event, team, channel, enterprise, deliveredForUser);
+  }
   final ts = _nonEmpty(event, 'ts');
   final threadTs = _nonEmpty(event, 'thread_ts');
   // The conversation anchor: thread_ts when the event is already in a
@@ -262,6 +268,113 @@ SlackDelivery _event(
         _ => null,
       },
       rawThreadTs: threadTs,
+      rawEvent: event,
+    ),
+  );
+}
+
+SlackChannelType? _channelTypeOf(Map<String, Object?> event) => switch (event) {
+  {'channel_type': final String wire} => SlackChannelType.parse(wire),
+  _ => null,
+};
+
+String? _stringOf(Map<Object?, Object?> map, String key) => switch (map[key]) {
+  final String value => value,
+  _ => null,
+};
+
+/// A `message_changed`, read from the message it nests: the outer event has
+/// only the channel and the time of the edit.
+SlackDelivery _edited(
+  Map<String, Object?> event,
+  String team,
+  String channel,
+  String? enterprise,
+  String? deliveredForUser,
+) {
+  final Map<Object?, Object?> message;
+  switch (event) {
+    case {'message': final Map<Object?, Object?> m}:
+      message = m;
+    default:
+      return const SlackMalformed('message_changed has no message object');
+  }
+  final messageTs = _nonEmpty(message, 'ts');
+  final edited = switch (message) {
+    {'edited': final Map<Object?, Object?> e} => e,
+    _ => const <Object?, Object?>{},
+  };
+  final editTs = _nonEmpty(edited, 'ts') ?? _nonEmpty(event, 'ts');
+  if (messageTs == null || editTs == null) {
+    return const SlackMalformed('message_changed missing message.ts or ts');
+  }
+  final threadTs = _nonEmpty(message, 'thread_ts');
+  return SlackDeliveredEvent(
+    SlackMessageEdited(
+      workspace: team,
+      channel: channel,
+      enterprise: enterprise,
+      deliveredForUser: deliveredForUser,
+      threadTs: threadTs ?? messageTs,
+      rawThreadTs: threadTs,
+      messageTs: messageTs,
+      editTs: editTs,
+      author: _nonEmpty(message, 'user'),
+      botId: _nonEmpty(message, 'bot_id'),
+      editedBy: _nonEmpty(edited, 'user'),
+      channelType: _channelTypeOf(event),
+      text: _stringOf(message, 'text'),
+      previousText: switch (event) {
+        {'previous_message': final Map<Object?, Object?> p} => _stringOf(
+          p,
+          'text',
+        ),
+        _ => null,
+      },
+      rawEvent: event,
+    ),
+  );
+}
+
+/// A `message_deleted`: `deleted_ts` names the message, and only a
+/// `previous_message`, which Slack doesn't document, places it in a thread.
+SlackDelivery _deleted(
+  Map<String, Object?> event,
+  String team,
+  String channel,
+  String? enterprise,
+  String? deliveredForUser,
+) {
+  final deletedTs = _nonEmpty(event, 'deleted_ts');
+  final deletionTs = _nonEmpty(event, 'ts');
+  if (deletedTs == null || deletionTs == null) {
+    return const SlackMalformed('message_deleted missing deleted_ts or ts');
+  }
+  final previous = switch (event) {
+    {'previous_message': final Map<Object?, Object?> p} => p,
+    _ => null,
+  };
+  return SlackDeliveredEvent(
+    SlackMessageDeleted(
+      workspace: team,
+      channel: channel,
+      enterprise: enterprise,
+      deliveredForUser: deliveredForUser,
+      deletedTs: deletedTs,
+      deletionTs: deletionTs,
+      threadTs: switch (previous) {
+        null => null,
+        final p => _nonEmpty(p, 'thread_ts') ?? deletedTs,
+      },
+      previousAuthor: switch (previous) {
+        null => null,
+        final p => _nonEmpty(p, 'user'),
+      },
+      previousText: switch (previous) {
+        null => null,
+        final p => _stringOf(p, 'text'),
+      },
+      channelType: _channelTypeOf(event),
       rawEvent: event,
     ),
   );

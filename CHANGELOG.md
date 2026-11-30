@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0
+
+- **Breaking:** a `message_changed` is a `SlackMessageEdited` and a
+  `message_deleted` a `SlackMessageDeleted`, two new `SlackEvent` cases;
+  `SlackMessageSubtype.messageChanged` and `.messageDeleted` are gone, so a
+  `SlackMessage` can't be either. Before, both were read as a `SlackMessage`
+  from the outer event, which Slack leaves almost empty: the anchor was the
+  time of the edit or delete, and `user` and `text` were null.
+- `SlackMessageEdited` is read from the nested `message`: its own ts, the
+  anchor (`thread_ts`, else its ts), author, bot id, text, and from
+  `message.edited` who edited it and when. `previous_message`'s text when
+  Slack sends it.
+- `SlackMessageDeleted` carries `deleted_ts`, the time of the delete, and,
+  from `previous_message` when Slack sends it, the anchor, author and text.
+  Without `previous_message` its `threadTs` is null. Slack names no one who
+  deleted the message, so neither does this.
+- **Breaking:** on is_relay ^0.9.0, is_docking_station_api ^0.12.0 and
+  checked_json ^0.4.2. Nothing here uses what changed in the docking
+  station's API.
+
 ## 0.7.1
 
 - Fixed: a JSON body nested about 10,000 levels deep made
