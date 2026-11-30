@@ -3,7 +3,7 @@ description: >-
   Slack's part of an is_relay relay: the check of a delivery's signed
   timestamp, HMAC and workspace, and the pure parse of its bytes into a typed
   SlackEvent, shared by the relay and the translator that reads the logbook.
-version: 0.8.0
+version: 0.9.0
 repository: https://github.com/intersyntactic/slack_relay
 
 environment:
@@ -12,8 +12,8 @@ environment:
 dependencies:
   checked_json: ^0.4.2
   crypto: ^3.0.3
-  is_docking_station_api: ^0.12.0
-  is_relay: ^0.9.0
+  is_docking_station_api: ^0.14.0
+  is_relay: ^0.10.0
 
 dev_dependencies:
   is_logbook_client: ^0.4.0
