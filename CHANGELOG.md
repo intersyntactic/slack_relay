@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- **Breaking:** on is_docking_station_api ^0.14.0 and is_relay ^0.10.0,
+  which brings in is_conversation_vocabulary ^0.3.0. No code change; nothing
+  here uses `ReplyEndpoint` or the removed `path_start.dart`.
+
 ## 0.8.0
 
 - **Breaking:** a `message_changed` is a `SlackMessageEdited` and a
