@@ -16,6 +16,9 @@
   from `previous_message` when Slack sends it, the anchor, author and text.
   Without `previous_message` its `threadTs` is null. Slack names no one who
   deleted the message, so neither does this.
+- **Breaking:** on is_relay ^0.9.0, is_docking_station_api ^0.12.0 and
+  checked_json ^0.4.2. Nothing here uses what changed in the docking
+  station's API.
 
 ## 0.7.1
 
