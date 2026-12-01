@@ -245,6 +245,42 @@ void main() {
       );
     });
 
+    Uint8List shortcut(String workspace) => utf8.encode(
+      'payload=${Uri.encodeQueryComponent(jsonEncode({
+        'type': 'message_action',
+        'callback_id': 'choose_model',
+        'team': {'id': workspace},
+        'user': {'id': 'U1'},
+        'channel': {'id': 'C1'},
+        'message': {'type': 'message', 'ts': '1.1', 'text': 'hi'},
+        'response_url': 'https://hooks.slack.com/app/x',
+      }))}',
+    );
+
+    test('a message shortcut is recorded, answered with an empty 200', () {
+      expect(
+        verdict(
+          shortcut(team),
+          contentType: 'application/x-www-form-urlencoded',
+        ),
+        isA<Record>().having((r) => r.response, 'response', isNull),
+      );
+    });
+
+    test('but not from a workspace not allowed', () {
+      expect(
+        verdict(
+          shortcut('T999'),
+          contentType: 'application/x-www-form-urlencoded',
+        ),
+        isA<Refuse>().having(
+          (r) => r.status,
+          'status',
+          RefusalStatus.forbidden,
+        ),
+      );
+    });
+
     test('url_verification is recorded, answered with its challenge', () {
       final v = verdict(json({'type': 'url_verification', 'challenge': 'xyz'}));
       expect(

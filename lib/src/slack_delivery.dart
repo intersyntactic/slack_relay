@@ -4,7 +4,8 @@
 ///
 /// The bytes carry no content type, so the shape is sniffed: a body whose
 /// first non-space byte is `{` is JSON (Events API), anything else is a
-/// form (slash commands). Slack sends only those two.
+/// form. A form is a slash command's fields, or an interaction's, whose one
+/// `payload` field holds JSON. Slack sends only those.
 library;
 
 import 'dart:convert';
@@ -13,6 +14,7 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart';
 
 import 'slack_event.dart';
+import 'slack_interaction.dart';
 
 /// What one delivery's bytes say.
 sealed class SlackDelivery {
@@ -23,6 +25,12 @@ sealed class SlackDelivery {
 final class SlackDeliveredEvent extends SlackDelivery {
   const SlackDeliveredEvent(this.event);
   final SlackEvent event;
+}
+
+/// An interaction a [SlackInteraction] covers.
+final class SlackDeliveredInteraction extends SlackDelivery {
+  const SlackDeliveredInteraction(this.interaction);
+  final SlackInteraction interaction;
 }
 
 /// The one-time `url_verification` handshake: answer with [challenge].
@@ -59,20 +67,26 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   }
   final Map<String, Object?> payload;
   if (text.trimLeft().startsWith('{')) {
-    try {
-      payload = JsonObject.decode(text).asUncheckedMap();
-    } on FormatException {
-      return const SlackMalformed(
-        'json body is not an object, does not parse, names a key twice, '
-        'has an integer past 2^53 - 1, or nests past 512 levels',
-      );
-    }
+    final decoded = _jsonObject(text);
+    if (decoded == null) return const SlackMalformed(_badJson);
+    payload = decoded;
   } else {
     final fields = _formFields(bytes);
     if (fields == null) {
       return const SlackMalformed('form body is not form-encoded utf-8');
     }
-    payload = fields;
+    switch (fields) {
+      // An interaction: the form's one field of note holds its JSON. A
+      // slash command's form never has a `payload`.
+      case {'payload': final String json} when !fields.containsKey('command'):
+        final decoded = _jsonObject(json);
+        if (decoded == null) {
+          return const SlackMalformed('interaction payload: $_badJson');
+        }
+        payload = decoded;
+      default:
+        payload = fields;
+    }
   }
 
   final type = _PayloadType.of(payload);
@@ -87,22 +101,57 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
 
   final team = _teamIdOf(payload);
   if (team == null) return const SlackMalformed('no team_id in payload');
-  final enterprise = _nonEmpty(payload, 'enterprise_id');
+  final enterprise =
+      _nonEmpty(payload, 'enterprise_id') ??
+      switch (payload) {
+        {'enterprise': final Map<Object?, Object?> e} => _nonEmpty(e, 'id'),
+        _ => null,
+      };
 
   return switch (type) {
     _PayloadType.eventCallback => _event(payload, team, enterprise),
     _PayloadType.command => _command(payload, team, enterprise),
+    _PayloadType.messageAction => _shortcut(payload, team, enterprise),
+    _PayloadType.blockActions => _blockActions(payload, team, enterprise),
     _PayloadType.urlVerification ||
     null => SlackNotCovered(team, 'payload type "${payload['type']}"'),
   };
 }
+
+const _badJson =
+    'json body is not an object, does not parse, names a key twice, '
+    'has an integer past 2^53 - 1, or nests past 512 levels';
+
+/// [text] as a JSON object, or null for one that isn't, by checked_json's
+/// rules: no repeated key, no unsafe integer, no nesting past 512.
+Map<String, Object?>? _jsonObject(String text) {
+  try {
+    return JsonObject.decode(text).asUncheckedMap();
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The interaction in [bytes], or null for anything else: the same parse
+/// the gate runs, for a consumer reading recorded deliveries back.
+SlackInteraction? slackRecordedInteraction(Uint8List bytes) =>
+    switch (readSlackDelivery(bytes)) {
+      SlackDeliveredInteraction(:final interaction) => interaction,
+      SlackDeliveredEvent() ||
+      SlackHandshake() ||
+      SlackNotCovered() ||
+      SlackMalformed() => null,
+    };
 
 /// The event or command in [bytes], or null for anything else. For a
 /// consumer reading recorded deliveries back: the same parse the gate runs.
 SlackEvent? slackRecordedEvent(Uint8List bytes) =>
     switch (readSlackDelivery(bytes)) {
       SlackDeliveredEvent(:final event) => event,
-      SlackHandshake() || SlackNotCovered() || SlackMalformed() => null,
+      SlackDeliveredInteraction() ||
+      SlackHandshake() ||
+      SlackNotCovered() ||
+      SlackMalformed() => null,
     };
 
 /// The payload shapes a [SlackEvent] can be read from.
@@ -111,11 +160,19 @@ enum _PayloadType {
   eventCallback,
 
   /// A slash command's form, which has no `type`, only a `command`.
-  command;
+  command,
+
+  /// A message shortcut, from a form's `payload`.
+  messageAction,
+
+  /// An element in a message's blocks used, from a form's `payload`.
+  blockActions;
 
   static _PayloadType? of(Map<String, Object?> payload) => switch (payload) {
     {'type': 'url_verification'} => urlVerification,
     {'type': 'event_callback'} => eventCallback,
+    {'type': 'message_action'} => messageAction,
+    {'type': 'block_actions'} => blockActions,
     {'command': String _} => command,
     _ => null,
   };
@@ -186,10 +243,16 @@ String? _nonEmpty(Map<Object?, Object?> map, String key) => switch (map[key]) {
   _ => null,
 };
 
+/// `team_id`, else `team.id`, else, for an interaction from an org-wide
+/// install, whose `team` is null, `user.team_id`.
 String? _teamIdOf(Map<String, Object?> payload) =>
     _nonEmpty(payload, 'team_id') ??
     switch (payload) {
       {'team': final Map<Object?, Object?> team} => _nonEmpty(team, 'id'),
+      _ => null,
+    } ??
+    switch (payload) {
+      {'user': final Map<Object?, Object?> user} => _nonEmpty(user, 'team_id'),
       _ => null,
     };
 
@@ -483,5 +546,154 @@ SlackDelivery _command(
       triggerId: _nonEmpty(payload, 'trigger_id'),
       responseUrl: _nonEmpty(payload, 'response_url'),
     ),
+  );
+}
+
+/// [map]'s [key] when it is a map, otherwise null.
+Map<Object?, Object?>? _mapOf(Map<Object?, Object?> map, String key) =>
+    switch (map[key]) {
+      final Map<Object?, Object?> value => value,
+      _ => null,
+    };
+
+/// `user.id`: an interaction's user is an object, not a string.
+String? _interactionUserOf(Map<String, Object?> payload) => switch (payload) {
+  {'user': final Map<Object?, Object?> user} => _nonEmpty(user, 'id'),
+  _ => null,
+};
+
+/// A `message_action`: the message is under `message`, the channel under
+/// `channel.id`.
+SlackDelivery _shortcut(
+  Map<String, Object?> payload,
+  String team,
+  String? enterprise,
+) {
+  final user = _interactionUserOf(payload);
+  final callbackId = _nonEmpty(payload, 'callback_id');
+  final responseUrl = _nonEmpty(payload, 'response_url');
+  final channelObject = _mapOf(payload, 'channel');
+  final channel = channelObject == null ? null : _nonEmpty(channelObject, 'id');
+  final message = _mapOf(payload, 'message');
+  final messageTs =
+      (message == null ? null : _nonEmpty(message, 'ts')) ??
+      _nonEmpty(payload, 'message_ts');
+  if (user == null ||
+      callbackId == null ||
+      responseUrl == null ||
+      channel == null ||
+      messageTs == null) {
+    return const SlackMalformed(
+      'message_action missing user.id, callback_id, response_url, '
+      'channel.id or message.ts',
+    );
+  }
+  final threadTs = message == null ? null : _nonEmpty(message, 'thread_ts');
+  return SlackDeliveredInteraction(
+    SlackMessageShortcut(
+      workspace: team,
+      enterprise: enterprise,
+      user: user,
+      callbackId: callbackId,
+      channel: channel,
+      messageTs: messageTs,
+      threadTs: threadTs ?? messageTs,
+      rawThreadTs: threadTs,
+      messageAuthor: message == null ? null : _nonEmpty(message, 'user'),
+      messageText: message == null ? null : _stringOf(message, 'text'),
+      responseUrl: responseUrl,
+    ),
+  );
+}
+
+/// A `block_actions`: what was used is under `actions`, the message holding
+/// it under `container`, and `message` when Slack sends it.
+SlackDelivery _blockActions(
+  Map<String, Object?> payload,
+  String team,
+  String? enterprise,
+) {
+  final user = _interactionUserOf(payload);
+  if (user == null) {
+    return const SlackMalformed('block_actions missing user.id');
+  }
+  final List<Object?> wireActions;
+  switch (payload) {
+    case {'actions': final List<Object?> a} when a.isNotEmpty:
+      wireActions = a;
+    default:
+      return const SlackMalformed('block_actions has no actions');
+  }
+  final actions = <SlackBlockAction>[];
+  for (final wire in wireActions) {
+    final action = wire is Map<Object?, Object?> ? _blockAction(wire) : null;
+    if (action == null) {
+      return const SlackMalformed(
+        'block_actions action missing action_id, block_id or type',
+      );
+    }
+    actions.add(action);
+  }
+  final container = _mapOf(payload, 'container') ?? const {};
+  final channelObject = _mapOf(payload, 'channel');
+  final message = _mapOf(payload, 'message');
+  return SlackDeliveredInteraction(
+    SlackBlockActions(
+      workspace: team,
+      enterprise: enterprise,
+      user: user,
+      actions: List.unmodifiable(actions),
+      channel:
+          (channelObject == null ? null : _nonEmpty(channelObject, 'id')) ??
+          _nonEmpty(container, 'channel_id'),
+      containerMessageTs: _nonEmpty(container, 'message_ts'),
+      isEphemeral: container['is_ephemeral'] == true,
+      threadTs: message == null ? null : _nonEmpty(message, 'thread_ts'),
+      responseUrl: _nonEmpty(payload, 'response_url'),
+    ),
+  );
+}
+
+/// One of `actions`, or null when it lacks what every action has.
+SlackBlockAction? _blockAction(Map<Object?, Object?> action) {
+  final actionId = _nonEmpty(action, 'action_id');
+  final blockId = _nonEmpty(action, 'block_id');
+  final type = _nonEmpty(action, 'type');
+  if (actionId == null || blockId == null || type == null) return null;
+  final actionTs = _nonEmpty(action, 'action_ts');
+  switch (action) {
+    // A select or radio group: the pick, or null when it was cleared.
+    case {'selected_option': null}:
+      return SlackOptionCleared(
+        actionId: actionId,
+        blockId: blockId,
+        actionTs: actionTs,
+      );
+    case {'selected_option': final Map<Object?, Object?> option}:
+      final value = _stringOf(option, 'value');
+      if (value == null) return null;
+      return SlackOptionChosen(
+        actionId: actionId,
+        blockId: blockId,
+        actionTs: actionTs,
+        value: value,
+        text: switch (option) {
+          {'text': final Map<Object?, Object?> t} => _stringOf(t, 'text'),
+          _ => null,
+        },
+      );
+    case {'type': 'button'}:
+      return SlackButtonClicked(
+        actionId: actionId,
+        blockId: blockId,
+        actionTs: actionTs,
+        value: _stringOf(action, 'value'),
+      );
+  }
+  return SlackBlockActionNotCovered(
+    actionId: actionId,
+    blockId: blockId,
+    actionTs: actionTs,
+    type: type,
   );
 }

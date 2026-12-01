@@ -3,7 +3,8 @@
 Slack's part of an [is_relay](https://pub.dev/packages/is_relay) relay: the
 check run on each delivery, and the parse of a delivery's bytes.
 
-Slack's Event Subscriptions and Slash Commands both post to one URL. A
+Slack's Event Subscriptions, Slash Commands and Interactivity all post to
+one URL. A
 `RelayServer` from is_relay takes each delivery and runs
 `SlackDeliveryCheck` on it. Every authentic delivery is recorded in the
 logbook as a `slack-event` entry, and only then is Slack answered. The
@@ -58,14 +59,26 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
     constant time, then checks the workspace against the allowlist. Signed
     bytes that are no Slack delivery are refused 400.
   - **What gets recorded:** everything else, including event types no
-    `SlackEvent` covers, slash commands, and `url_verification`, which is
-    answered with its challenge once it is recorded.
+    `SlackEvent` covers, slash commands, interactions, and
+    `url_verification`, which is answered with its challenge once it is
+    recorded. Everything else is answered with an empty 200, which is the
+    acknowledgement an interaction needs within 3 seconds.
   - **What it doesn't do:** filter by event type or remember what it has
     seen. The docking station takes each event key once.
-- `readSlackDelivery` / `slackRecordedEvent`: the pure parse of one
-  delivery's bytes. No signature, no content type: the shape is sniffed,
-  JSON if it starts with `{`, a slash command's form otherwise. It never
-  throws.
+- `readSlackDelivery` / `slackRecordedEvent` / `slackRecordedInteraction`:
+  the pure parse of one delivery's bytes. No signature, no content type:
+  the shape is sniffed, JSON if it starts with `{`, a form otherwise, which
+  is a slash command's fields or an interaction's one `payload` field of
+  JSON. It never throws.
+- `SlackInteraction` (sealed; `SlackMessageShortcut`, `SlackBlockActions`):
+  a message shortcut chosen, or an element in a message's blocks used, such
+  as an option picked from a select (`SlackBlockAction`: `SlackOptionChosen`,
+  `SlackOptionCleared`, `SlackButtonClicked`,
+  `SlackBlockActionNotCovered`). Each carries the `response_url` a reply
+  can go to: up to 5 times within 30 minutes, ephemeral unless sent
+  `in_channel`. A global shortcut, `view_submission`, `view_closed` and
+  `block_suggestion` are recorded but not covered. The relay never sends:
+  replying, and opening a modal, belong to the consuming module's sender.
 - `SlackEvent` (sealed; `SlackMessage`, `SlackMessageEdited`,
   `SlackMessageDeleted`, `SlackReactionAdded`,
   `SlackReactionRemoved`, `SlackCommand`): Slack's own record of what
@@ -98,5 +111,5 @@ Slack's own error messages:
 
 ```yaml
 dependencies:
-  is_slack_relay: ^0.4.0
+  is_slack_relay: ^0.11.0
 ```

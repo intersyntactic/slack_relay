@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.0
+
+- **Breaking:** a new `SlackDelivery` case, `SlackDeliveredInteraction`,
+  holding a `SlackInteraction`, so a switch over `SlackDelivery` needs a
+  case for it. `slackRecordedInteraction` reads one back, as
+  `slackRecordedEvent` reads an event.
+- Interactions are read. Before, an interaction's form, whose one `payload`
+  field holds JSON naming its team under `team.id`, was refused 400 for
+  having no `team_id`. Now:
+  - a `message_action` is a `SlackMessageShortcut`: who chose it, the
+    callback id, the channel, the message's ts, author and text, the
+    conversation anchor by `SlackMessage.threadTs`'s rule, and the
+    `response_url`;
+  - a `block_actions` is a `SlackBlockActions`: the channel, the holding
+    message's ts, whether it was ephemeral, its `thread_ts` when Slack sends
+    the message, the `response_url`, and each action as a
+    `SlackOptionChosen`, `SlackOptionCleared`, `SlackButtonClicked` or
+    `SlackBlockActionNotCovered`;
+  - a global `shortcut`, `view_submission`, `view_closed`,
+    `block_suggestion` and `interactive_message` are `SlackNotCovered`.
+  The payload is read by checked_json's rules, like a JSON body. An
+  interaction's workspace is `team.id`, else `user.team_id` for an org-wide
+  install, and its enterprise is `enterprise.id`.
+- Each is recorded and answered with an empty 200, the acknowledgement
+  Slack needs within 3 seconds. The relay still sends nothing.
+
 ## 0.10.0
 
 - **Breaking:** on is_docking_station_api ^0.15.0 and is_relay ^0.11.0. No

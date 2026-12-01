@@ -1,0 +1,343 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:test/test.dart';
+
+/// An interaction as Slack posts it: a form whose one field holds the JSON.
+Uint8List interaction(Map<String, Object?> payload) =>
+    utf8.encode('payload=${Uri.encodeQueryComponent(jsonEncode(payload))}');
+
+Map<String, Object?> messageAction({
+  Map<String, Object?> message = const {
+    'type': 'message',
+    'user': 'U2',
+    'ts': '1700000000.000200',
+    'text': 'what do you think?',
+  },
+  Map<String, Object?> extra = const {},
+}) => {
+  'type': 'message_action',
+  'token': 'unused',
+  'callback_id': 'choose_model',
+  'trigger_id': '13345224609.738474920.8088930838d88f008e0',
+  'response_url': 'https://hooks.slack.com/app/T1/1/abc',
+  'team': {'id': 'T1', 'domain': 'example'},
+  'channel': {'id': 'C1', 'name': 'general'},
+  'user': {'id': 'U1', 'name': 'nick'},
+  'message': message,
+  ...extra,
+};
+
+Map<String, Object?> blockActions(
+  List<Object?> actions, {
+  Map<String, Object?> extra = const {},
+}) => {
+  'type': 'block_actions',
+  'team': {'id': 'T1', 'domain': 'example'},
+  'user': {'id': 'U1', 'username': 'nick', 'team_id': 'T1'},
+  'api_app_id': 'A1',
+  'container': {
+    'type': 'message',
+    'message_ts': '1700000000.000300',
+    'channel_id': 'C1',
+    'is_ephemeral': true,
+  },
+  'trigger_id': '1.2.3',
+  'response_url': 'https://hooks.slack.com/actions/T1/1/def',
+  'actions': actions,
+  ...extra,
+};
+
+Map<String, Object?> picked(String value) => {
+  'type': 'static_select',
+  'action_id': 'model',
+  'block_id': 'C1:1700000000.000100',
+  'selected_option': {
+    'text': {'type': 'plain_text', 'text': 'GPT', 'emoji': true},
+    'value': value,
+  },
+  'action_ts': '1700000001.000100',
+};
+
+T read<T extends SlackInteraction>(Map<String, Object?> payload) =>
+    slackRecordedInteraction(interaction(payload))! as T;
+
+void main() {
+  group('message shortcuts', () {
+    test('a shortcut on a top-level message anchors on the message', () {
+      final s = read<SlackMessageShortcut>(messageAction());
+      expect(s.workspace, 'T1');
+      expect(s.user, 'U1');
+      expect(s.callbackId, 'choose_model');
+      expect(s.channel, 'C1');
+      expect(s.messageTs, '1700000000.000200');
+      expect(s.threadTs, '1700000000.000200');
+      expect(s.rawThreadTs, isNull);
+      expect(s.messageAuthor, 'U2');
+      expect(s.messageText, 'what do you think?');
+      expect(s.responseUrl, 'https://hooks.slack.com/app/T1/1/abc');
+      expect(s.enterprise, isNull);
+    });
+
+    test('a shortcut on a reply anchors on its thread', () {
+      final s = read<SlackMessageShortcut>(
+        messageAction(
+          message: {
+            'type': 'message',
+            'user': 'U2',
+            'ts': '1700000000.000200',
+            'thread_ts': '1700000000.000100',
+            'text': 'a reply',
+          },
+        ),
+      );
+      expect(s.messageTs, '1700000000.000200');
+      expect(s.threadTs, '1700000000.000100');
+      expect(s.rawThreadTs, '1700000000.000100');
+    });
+
+    test('an Enterprise Grid org is read from enterprise.id', () {
+      final s = read<SlackMessageShortcut>(
+        messageAction(
+          extra: {
+            'enterprise': {'id': 'E1', 'name': 'Org'},
+          },
+        ),
+      );
+      expect(s.enterprise, 'E1');
+    });
+
+    test('an org-wide install sends no team: user.team_id names it', () {
+      final s = read<SlackMessageShortcut>(
+        messageAction(
+          extra: {
+            'team': null,
+            'user': {'id': 'U1', 'team_id': 'T7'},
+          },
+        ),
+      );
+      expect(s.workspace, 'T7');
+    });
+
+    for (final missing in [
+      'response_url',
+      'callback_id',
+      'channel',
+      'user',
+      'message',
+    ]) {
+      test('without $missing it is malformed', () {
+        final payload = {...messageAction()}..remove(missing);
+        expect(
+          readSlackDelivery(interaction(payload)),
+          missing == 'user'
+              ? isA<SlackMalformed>()
+              : isA<SlackMalformed>().having(
+                  (m) => m.reason,
+                  'reason',
+                  contains('message_action'),
+                ),
+        );
+      });
+    }
+
+    test('it is no SlackEvent', () {
+      expect(slackRecordedEvent(interaction(messageAction())), isNull);
+    });
+  });
+
+  group('block actions', () {
+    test('an option picked in an ephemeral message', () {
+      final b = read<SlackBlockActions>(blockActions([picked('gpt-5.5')]));
+      expect(b.workspace, 'T1');
+      expect(b.user, 'U1');
+      expect(b.channel, 'C1');
+      expect(b.containerMessageTs, '1700000000.000300');
+      expect(b.isEphemeral, isTrue);
+      expect(b.threadTs, isNull);
+      expect(b.responseUrl, 'https://hooks.slack.com/actions/T1/1/def');
+      final a = b.actions.single as SlackOptionChosen;
+      expect(a.actionId, 'model');
+      expect(a.blockId, 'C1:1700000000.000100');
+      expect(a.value, 'gpt-5.5');
+      expect(a.text, 'GPT');
+      expect(a.actionTs, '1700000001.000100');
+    });
+
+    test('channel.id wins over the container\'s, and a message gives '
+        'thread_ts', () {
+      final b = read<SlackBlockActions>(
+        blockActions(
+          [picked('claude')],
+          extra: {
+            'channel': {'id': 'C2', 'name': 'other'},
+            'message': {
+              'type': 'message',
+              'ts': '1700000000.000300',
+              'thread_ts': '1700000000.000100',
+            },
+          },
+        ),
+      );
+      expect(b.channel, 'C2');
+      expect(b.threadTs, '1700000000.000100');
+    });
+
+    test('a cleared select is a SlackOptionCleared', () {
+      final b = read<SlackBlockActions>(
+        blockActions([
+          {
+            'type': 'static_select',
+            'action_id': 'model',
+            'block_id': 'b',
+            'selected_option': null,
+          },
+        ]),
+      );
+      expect(b.actions.single, isA<SlackOptionCleared>());
+    });
+
+    test('a button, and an element no case covers', () {
+      final b = read<SlackBlockActions>(
+        blockActions([
+          {
+            'type': 'button',
+            'action_id': 'go',
+            'block_id': 'b',
+            'value': 'yes',
+          },
+          {'type': 'datepicker', 'action_id': 'when', 'block_id': 'b'},
+        ]),
+      );
+      expect(
+        b.actions.first,
+        isA<SlackButtonClicked>().having((a) => a.value, 'value', 'yes'),
+      );
+      expect(
+        b.actions.last,
+        isA<SlackBlockActionNotCovered>().having(
+          (a) => a.type,
+          'type',
+          'datepicker',
+        ),
+      );
+    });
+
+    test('a block outside a message has no channel or response_url', () {
+      final payload =
+          {
+              ...blockActions([picked('claude')]),
+            }
+            ..remove('response_url')
+            ..['container'] = {'type': 'view', 'view_id': 'V1'};
+      final b = read<SlackBlockActions>(payload);
+      expect(b.channel, isNull);
+      expect(b.containerMessageTs, isNull);
+      expect(b.isEphemeral, isFalse);
+      expect(b.responseUrl, isNull);
+    });
+
+    for (final (name, actions) in [
+      ('no actions', <Object?>[]),
+      (
+        'an action without block_id',
+        [
+          {'type': 'button', 'action_id': 'go'},
+        ],
+      ),
+      (
+        'a picked option without a value',
+        [
+          {
+            'type': 'static_select',
+            'action_id': 'a',
+            'block_id': 'b',
+            'selected_option': {'text': 'x'},
+          },
+        ],
+      ),
+      ('an action that is no object', ['go']),
+    ]) {
+      test('$name is malformed', () {
+        expect(
+          readSlackDelivery(interaction(blockActions(actions))),
+          isA<SlackMalformed>(),
+        );
+      });
+    }
+  });
+
+  group('the other interactions', () {
+    for (final type in [
+      'shortcut',
+      'view_submission',
+      'view_closed',
+      'block_suggestion',
+      'interactive_message',
+    ]) {
+      test('$type is not covered, its workspace named', () {
+        expect(
+          readSlackDelivery(
+            interaction({
+              'type': type,
+              'team': {'id': 'T1'},
+              'user': {'id': 'U1'},
+            }),
+          ),
+          isA<SlackNotCovered>().having((n) => n.workspace, 'workspace', 'T1'),
+        );
+      });
+    }
+  });
+
+  group('the form around it', () {
+    for (final (name, body) in [
+      ('a payload that is no JSON', 'payload=%7Bnot'),
+      ('a payload that is a JSON array', 'payload=%5B1%5D'),
+      (
+        'a payload naming a key twice',
+        'payload=${Uri.encodeQueryComponent('{"type":"block_actions","type":"x"}')}',
+      ),
+    ]) {
+      test('$name is malformed', () {
+        expect(
+          readSlackDelivery(Uint8List.fromList(utf8.encode(body))),
+          isA<SlackMalformed>(),
+        );
+      });
+    }
+
+    test('a slash command whose text is "payload=…" is still a command', () {
+      final d = readSlackDelivery(
+        utf8.encode(
+          'team_id=T1&channel_id=C1&user_id=U1&command=%2Fmodel'
+          '&payload=%7B%7D&text=x',
+        ),
+      );
+      expect(
+        d,
+        isA<SlackDeliveredEvent>().having(
+          (e) => e.event,
+          'event',
+          isA<SlackCommand>(),
+        ),
+      );
+    });
+
+    test('an interaction is never read as an event, nor an event as one', () {
+      expect(
+        slackRecordedInteraction(
+          utf8.encode(
+            jsonEncode({
+              'type': 'event_callback',
+              'team_id': 'T1',
+              'event': {'type': 'message', 'channel': 'C1', 'ts': '1.1'},
+            }),
+          ),
+        ),
+        isNull,
+      );
+    });
+  });
+}
