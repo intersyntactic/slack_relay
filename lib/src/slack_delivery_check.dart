@@ -20,7 +20,8 @@ import 'slack_delivery.dart';
 /// The source Slack deliveries are recorded as: kind `slack-event`.
 final slackEventSource = RelayedEventSource.parse('slack')!;
 
-/// The path Slack's Event Subscriptions and Slash Commands both post to.
+/// The path Slack's Event Subscriptions, Slash Commands and Interactivity all
+/// post to.
 final slackRelayPath = RelayPath.parse('/webhook/slack')!;
 
 /// A whole request's time. Slack sends a delivery again after 3 s without
@@ -172,6 +173,8 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
         workspace = w;
       case SlackDeliveredEvent(:final event):
         workspace = event.workspace;
+      case SlackDeliveredInteraction(:final interaction):
+        workspace = interaction.workspace;
     }
     if (!workspaces.contains(workspace)) {
       return const Refuse(RefusalStatus.forbidden, 'workspace not allowed');

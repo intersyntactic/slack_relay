@@ -192,9 +192,36 @@ void main() {
       expect(command('text=a=b')?.text, 'a=b');
     });
 
-    test('a later field of one name wins, as splitQueryString had it', () {
-      expect(command('text=first&text=second')?.text, 'second');
+    test('a field named twice is malformed: one body, one reading', () {
+      expect(
+        readSlackDelivery(
+          utf8.encode(
+            'team_id=T1&channel_id=C1&user_id=U1&command=%2Fx'
+            '&text=first&text=second',
+          ),
+        ),
+        isA<SlackMalformed>().having(
+          (m) => m.reason,
+          'reason',
+          contains('names a field twice'),
+        ),
+      );
     });
+
+    test(
+      'a command\'s response_url is Slack\'s, or the command is refused',
+      () {
+        final ok = command(
+          'response_url=https%3A%2F%2Fhooks.slack.com%2Fcommands%2F1%2F2',
+        );
+        expect(
+          ok?.responseUrl.toString(),
+          'https://hooks.slack.com/commands/1/2',
+        );
+        expect(command('text=x')?.responseUrl, isNull);
+        expect(command('response_url=https%3A%2F%2Fexample.com%2Fx'), isNull);
+      },
+    );
 
     test('empty pairs and a field with no = are taken', () {
       expect(command('text=x&&flag')?.text, 'x');
