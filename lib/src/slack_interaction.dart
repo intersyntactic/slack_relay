@@ -7,6 +7,42 @@ library;
 
 import 'slack_event.dart';
 
+/// Where a reply to an interaction can go: Slack's `response_url`, an https
+/// URL on `hooks.slack.com`. Up to 5 replies within 30 minutes, ephemeral
+/// unless sent `in_channel`. Only Slack's host parses, so a sender handed
+/// one can't be pointed anywhere else.
+final class SlackResponseUrl {
+  const SlackResponseUrl._(this.uri);
+
+  /// [s] as a response URL, or null when it is not https on
+  /// `hooks.slack.com`, or names a port or user.
+  static SlackResponseUrl? parse(String s) {
+    final uri = Uri.tryParse(s);
+    if (uri == null ||
+        !uri.isScheme('https') ||
+        uri.host != _host ||
+        uri.hasPort ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    return SlackResponseUrl._(uri);
+  }
+
+  static const _host = 'hooks.slack.com';
+
+  final Uri uri;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SlackResponseUrl && other.uri == uri;
+
+  @override
+  int get hashCode => uri.hashCode;
+
+  @override
+  String toString() => uri.toString();
+}
+
 /// One interaction payload a typed case covers.
 sealed class SlackInteraction {
   const SlackInteraction({
@@ -63,27 +99,27 @@ final class SlackMessageShortcut extends SlackInteraction {
 
   final String? messageText;
 
-  /// Where a reply to the person can go: up to 5 times within 30 minutes,
-  /// ephemeral unless sent `in_channel`.
-  final String responseUrl;
+  /// Where a reply to the person can go.
+  final SlackResponseUrl responseUrl;
 }
 
 /// A `block_actions`: an element in a message's blocks used, such as an
 /// option picked from a select.
 final class SlackBlockActions extends SlackInteraction {
-  const SlackBlockActions({
+  SlackBlockActions({
     required super.workspace,
     required super.user,
     super.enterprise,
-    required this.actions,
+    required Iterable<SlackBlockAction> actions,
     this.channel,
     this.containerMessageTs,
     this.isEphemeral = false,
     this.threadTs,
     this.responseUrl,
-  });
+  }) : actions = List.unmodifiable(actions);
 
-  /// What was done, in Slack's order. Usually one.
+  /// What was done, in Slack's order. Usually one. A copy: changing the list
+  /// it was built from changes nothing here.
   final List<SlackBlockAction> actions;
 
   /// `channel.id`, else `container.channel_id`; null for a block outside a
@@ -101,9 +137,8 @@ final class SlackBlockActions extends SlackInteraction {
   /// reply that must be placed should carry its anchor in its own blocks.
   final String? threadTs;
 
-  /// Where a reply can go, as for [SlackMessageShortcut.responseUrl]; null
-  /// for a block outside a message.
-  final String? responseUrl;
+  /// Where a reply can go; null for a block outside a message.
+  final SlackResponseUrl? responseUrl;
 }
 
 /// One entry of a `block_actions` payload's `actions`.

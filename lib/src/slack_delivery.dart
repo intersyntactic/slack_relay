@@ -588,6 +588,10 @@ SlackDelivery _shortcut(
       'channel.id or message.ts',
     );
   }
+  final parsedResponseUrl = SlackResponseUrl.parse(responseUrl);
+  if (parsedResponseUrl == null) {
+    return const SlackMalformed('message_action $_responseUrlNotSlacks');
+  }
   final threadTs = message == null ? null : _nonEmpty(message, 'thread_ts');
   return SlackDeliveredInteraction(
     SlackMessageShortcut(
@@ -601,7 +605,7 @@ SlackDelivery _shortcut(
       rawThreadTs: threadTs,
       messageAuthor: message == null ? null : _nonEmpty(message, 'user'),
       messageText: message == null ? null : _stringOf(message, 'text'),
-      responseUrl: responseUrl,
+      responseUrl: parsedResponseUrl,
     ),
   );
 }
@@ -626,13 +630,19 @@ SlackDelivery _blockActions(
   }
   final actions = <SlackBlockAction>[];
   for (final wire in wireActions) {
-    final action = wire is Map<Object?, Object?> ? _blockAction(wire) : null;
-    if (action == null) {
-      return const SlackMalformed(
-        'block_actions action missing action_id, block_id or type',
-      );
+    switch (_blockAction(wire)) {
+      case _ActionRead(:final action):
+        actions.add(action);
+      case _ActionUnreadable(:final reason):
+        return SlackMalformed('block_actions action $reason');
     }
-    actions.add(action);
+  }
+  final responseUrl = switch (_nonEmpty(payload, 'response_url')) {
+    null => null,
+    final wire => SlackResponseUrl.parse(wire),
+  };
+  if (responseUrl == null && payload.containsKey('response_url')) {
+    return const SlackMalformed(_responseUrlNotSlacks);
   }
   final container = _mapOf(payload, 'container') ?? const {};
   final channelObject = _mapOf(payload, 'channel');
@@ -642,25 +652,67 @@ SlackDelivery _blockActions(
       workspace: team,
       enterprise: enterprise,
       user: user,
-      actions: List.unmodifiable(actions),
+      actions: actions,
       channel:
           (channelObject == null ? null : _nonEmpty(channelObject, 'id')) ??
           _nonEmpty(container, 'channel_id'),
       containerMessageTs: _nonEmpty(container, 'message_ts'),
-      isEphemeral: container['is_ephemeral'] == true,
+      isEphemeral: switch (container) {
+        {'is_ephemeral': true} => true,
+        _ => false,
+      },
       threadTs: message == null ? null : _nonEmpty(message, 'thread_ts'),
-      responseUrl: _nonEmpty(payload, 'response_url'),
+      responseUrl: responseUrl,
     ),
   );
 }
 
-/// One of `actions`, or null when it lacks what every action has.
-SlackBlockAction? _blockAction(Map<Object?, Object?> action) {
-  final actionId = _nonEmpty(action, 'action_id');
-  final blockId = _nonEmpty(action, 'block_id');
-  final type = _nonEmpty(action, 'type');
-  if (actionId == null || blockId == null || type == null) return null;
-  final actionTs = _nonEmpty(action, 'action_ts');
+const _responseUrlNotSlacks =
+    'response_url is not an https URL on hooks.slack.com';
+
+/// One of `actions` read, or why it couldn't be.
+sealed class _BlockActionRead {
+  const _BlockActionRead();
+}
+
+final class _ActionRead extends _BlockActionRead {
+  const _ActionRead(this.action);
+  final SlackBlockAction action;
+}
+
+final class _ActionUnreadable extends _BlockActionRead {
+  const _ActionUnreadable(this.reason);
+  final String reason;
+}
+
+_BlockActionRead _blockAction(Object? wire) {
+  if (wire is! Map<Object?, Object?>) {
+    return const _ActionUnreadable('is not an object');
+  }
+  final actionId = _nonEmpty(wire, 'action_id');
+  final blockId = _nonEmpty(wire, 'block_id');
+  final type = _nonEmpty(wire, 'type');
+  if (actionId == null || blockId == null || type == null) {
+    return const _ActionUnreadable('missing action_id, block_id or type');
+  }
+  final actionTs = _nonEmpty(wire, 'action_ts');
+  final action = _blockActionOf(wire, actionId, blockId, type, actionTs);
+  return action == null
+      ? const _ActionUnreadable(
+          'selected_option is not null or an object with a string value',
+        )
+      : _ActionRead(action);
+}
+
+/// The case for [action], or null for a `selected_option` that is neither
+/// null nor an option with a value.
+SlackBlockAction? _blockActionOf(
+  Map<Object?, Object?> action,
+  String actionId,
+  String blockId,
+  String type,
+  String? actionTs,
+) {
   switch (action) {
     // A select or radio group: the pick, or null when it was cleared.
     case {'selected_option': null}:
@@ -682,6 +734,8 @@ SlackBlockAction? _blockAction(Map<Object?, Object?> action) {
           _ => null,
         },
       );
+    case {'selected_option': _}:
+      return null;
     case {'type': 'button'}:
       return SlackButtonClicked(
         actionId: actionId,

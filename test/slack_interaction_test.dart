@@ -76,7 +76,7 @@ void main() {
       expect(s.rawThreadTs, isNull);
       expect(s.messageAuthor, 'U2');
       expect(s.messageText, 'what do you think?');
-      expect(s.responseUrl, 'https://hooks.slack.com/app/T1/1/abc');
+      expect(s.responseUrl.toString(), 'https://hooks.slack.com/app/T1/1/abc');
       expect(s.enterprise, isNull);
     });
 
@@ -131,16 +131,45 @@ void main() {
         final payload = {...messageAction()}..remove(missing);
         expect(
           readSlackDelivery(interaction(payload)),
-          missing == 'user'
-              ? isA<SlackMalformed>()
-              : isA<SlackMalformed>().having(
-                  (m) => m.reason,
-                  'reason',
-                  contains('message_action'),
-                ),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            contains('message_action missing'),
+          ),
         );
       });
     }
+
+    for (final (name, url) in [
+      ('http', 'http://hooks.slack.com/app/T1/1/abc'),
+      ('another host', 'https://hooks.example.com/app/T1/1/abc'),
+      ('a host that only ends in Slack\'s', 'https://evilhooks.slack.com/x'),
+      ('a port', 'https://hooks.slack.com:8443/app/T1/1/abc'),
+      ('a user', 'https://me@hooks.slack.com/app/T1/1/abc'),
+      ('no URL at all', 'hooks'),
+    ]) {
+      test('a response_url with $name is malformed', () {
+        expect(
+          readSlackDelivery(
+            interaction(messageAction(extra: {'response_url': url})),
+          ),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            contains('hooks.slack.com'),
+          ),
+        );
+      });
+    }
+
+    test('Slack\'s host in capitals is still Slack\'s', () {
+      final s = read<SlackMessageShortcut>(
+        messageAction(
+          extra: {'response_url': 'https://HOOKS.slack.com/app/T1/1/abc'},
+        ),
+      );
+      expect(s.responseUrl.uri.host, 'hooks.slack.com');
+    });
 
     test('it is no SlackEvent', () {
       expect(slackRecordedEvent(interaction(messageAction())), isNull);
@@ -156,7 +185,10 @@ void main() {
       expect(b.containerMessageTs, '1700000000.000300');
       expect(b.isEphemeral, isTrue);
       expect(b.threadTs, isNull);
-      expect(b.responseUrl, 'https://hooks.slack.com/actions/T1/1/def');
+      expect(
+        b.responseUrl.toString(),
+        'https://hooks.slack.com/actions/T1/1/def',
+      );
       final a = b.actions.single as SlackOptionChosen;
       expect(a.actionId, 'model');
       expect(a.blockId, 'C1:1700000000.000100');
@@ -238,13 +270,14 @@ void main() {
       expect(b.responseUrl, isNull);
     });
 
-    for (final (name, actions) in [
-      ('no actions', <Object?>[]),
+    for (final (name, actions, reason) in [
+      ('no actions', <Object?>[], 'has no actions'),
       (
         'an action without block_id',
         [
           {'type': 'button', 'action_id': 'go'},
         ],
+        'missing action_id, block_id or type',
       ),
       (
         'a picked option without a value',
@@ -256,16 +289,62 @@ void main() {
             'selected_option': {'text': 'x'},
           },
         ],
+        'selected_option',
       ),
-      ('an action that is no object', ['go']),
+      (
+        'a selected_option that is no object',
+        [
+          {
+            'type': 'static_select',
+            'action_id': 'a',
+            'block_id': 'b',
+            'selected_option': 'claude',
+          },
+        ],
+        'selected_option',
+      ),
+      ('an action that is no object', ['go'], 'is not an object'),
     ]) {
-      test('$name is malformed', () {
+      test('$name is malformed, and the reason says which', () {
         expect(
           readSlackDelivery(interaction(blockActions(actions))),
-          isA<SlackMalformed>(),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            contains(reason),
+          ),
         );
       });
     }
+
+    test('a response_url not on Slack\'s host is malformed', () {
+      expect(
+        readSlackDelivery(
+          interaction(
+            blockActions(
+              [picked('claude')],
+              extra: {'response_url': 'https://example.com/x'},
+            ),
+          ),
+        ),
+        isA<SlackMalformed>().having(
+          (m) => m.reason,
+          'reason',
+          contains('hooks.slack.com'),
+        ),
+      );
+    });
+
+    test('its actions are a copy: changing the list built from changes '
+        'nothing', () {
+      final from = <SlackBlockAction>[
+        const SlackButtonClicked(actionId: 'a', blockId: 'b'),
+      ];
+      final b = SlackBlockActions(workspace: 'T1', user: 'U1', actions: from);
+      from.clear();
+      expect(b.actions, hasLength(1));
+      expect(() => b.actions.clear(), throwsUnsupportedError);
+    });
   });
 
   group('the other interactions', () {

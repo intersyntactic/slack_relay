@@ -75,8 +75,9 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
   as an option picked from a select (`SlackBlockAction`: `SlackOptionChosen`,
   `SlackOptionCleared`, `SlackButtonClicked`,
   `SlackBlockActionNotCovered`). Each carries the `response_url` a reply
-  can go to: up to 5 times within 30 minutes, ephemeral unless sent
-  `in_channel`. A global shortcut, `view_submission`, `view_closed` and
+  can go to as a `SlackResponseUrl`, which only parses on Slack's
+  `hooks.slack.com`: up to 5 replies within 30 minutes, ephemeral unless
+  sent `in_channel`. A global shortcut, `view_submission`, `view_closed` and
   `block_suggestion` are recorded but not covered. The relay never sends:
   replying, and opening a modal, belong to the consuming module's sender.
 - `SlackEvent` (sealed; `SlackMessage`, `SlackMessageEdited`,

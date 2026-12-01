@@ -23,6 +23,10 @@
   The payload is read by checked_json's rules, like a JSON body. An
   interaction's workspace is `team.id`, else `user.team_id` for an org-wide
   install, and its enterprise is `enterprise.id`.
+- A `response_url` is a `SlackResponseUrl`, which parses only an https URL
+  on `hooks.slack.com` with no port or user; an interaction whose
+  `response_url` is anything else is `SlackMalformed`. A sender handed one
+  can't be pointed anywhere but Slack.
 - Each is recorded and answered with an empty 200, the acknowledgement
   Slack needs within 3 seconds. The relay still sends nothing.
 
