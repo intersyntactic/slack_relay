@@ -23,10 +23,16 @@
   The payload is read by checked_json's rules, like a JSON body. An
   interaction's workspace is `team.id`, else `user.team_id` for an org-wide
   install, and its enterprise is `enterprise.id`.
-- A `response_url` is a `SlackResponseUrl`, which parses only an https URL
-  on `hooks.slack.com` with no port or user; an interaction whose
-  `response_url` is anything else is `SlackMalformed`. A sender handed one
-  can't be pointed anywhere but Slack.
+- **Breaking:** a `response_url` is a `SlackResponseUrl`, which parses only
+  an https URL on `hooks.slack.com` with no port or user, on interactions
+  and on `SlackCommand.responseUrl`, which was a `String`. A command or
+  interaction whose `response_url` is anything else is `SlackMalformed`; one
+  absent, null or empty has none. A sender handed one can't be pointed
+  anywhere but Slack. The path is not checked, since Slack fixes no form
+  for it.
+- **Breaking:** a form body that names a field twice is `SlackMalformed`.
+  Before, the later field won, so one signed body could be read two ways,
+  as a JSON key named twice could before 0.7.0.
 - Each is recorded and answered with an empty 200, the acknowledgement
   Slack needs within 3 seconds. The relay still sends nothing.
 

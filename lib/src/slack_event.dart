@@ -1,3 +1,5 @@
+import 'slack_response_url.dart';
+
 /// Slack's record of one delivery, checked by the gate. Each case is named
 /// for Slack's own event or command, since it is Slack's account of what
 /// happened, not a reading of it — that's the consumer's job downstream.
@@ -354,5 +356,7 @@ final class SlackCommand extends SlackEvent {
 
   final String text;
   final String? triggerId;
-  final String? responseUrl;
+
+  /// Where a reply to the command can go; null when Slack sent none.
+  final SlackResponseUrl? responseUrl;
 }

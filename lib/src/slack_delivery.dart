@@ -15,6 +15,7 @@ import 'package:checked_json/checked_json.dart';
 
 import 'slack_event.dart';
 import 'slack_interaction.dart';
+import 'slack_response_url.dart';
 
 /// What one delivery's bytes say.
 sealed class SlackDelivery {
@@ -73,7 +74,9 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   } else {
     final fields = _formFields(bytes);
     if (fields == null) {
-      return const SlackMalformed('form body is not form-encoded utf-8');
+      return const SlackMalformed(
+        'form body is not form-encoded utf-8, or names a field twice',
+      );
     }
     switch (fields) {
       // An interaction: the form's one field of note holds its JSON. A
@@ -179,8 +182,10 @@ enum _PayloadType {
 }
 
 /// A form body's fields: `&`-separated `name=value`, `+` for a space,
-/// `%XX` for a byte, the bytes UTF-8; a later field of one name wins. Null for
-/// a body that isn't one. Read by hand rather than with Uri.splitQueryString,
+/// `%XX` for a byte, the bytes UTF-8. Null for a body that isn't one, or that
+/// names a field twice: with a later field winning, one signed body could be
+/// read two ways, as a JSON key named twice could. Read by hand rather than
+/// with Uri.splitQueryString,
 /// which throws an Error (not an Exception) on a bad `%` or a raw character
 /// above 127, and an Error ends a relay.
 Map<String, String>? _formFields(Uint8List body) {
@@ -197,7 +202,9 @@ Map<String, String>? _formFields(Uint8List body) {
       final value = eq < 0
           ? ''
           : _formDecode(Uint8List.sublistView(pair, eq + 1));
-      if (name == null || value == null) return null;
+      if (name == null || value == null || fields.containsKey(name)) {
+        return null;
+      }
       fields[name] = value;
     }
     start = i + 1;
@@ -530,6 +537,10 @@ SlackDelivery _command(
       'command missing command, channel_id or user_id',
     );
   }
+  final responseUrl = _optionalResponseUrl(payload);
+  if (responseUrl == null) {
+    return const SlackMalformed('command $_responseUrlNotSlacks');
+  }
   return SlackDeliveredEvent(
     SlackCommand(
       workspace: team,
@@ -544,9 +555,19 @@ SlackDelivery _command(
         _ => '',
       },
       triggerId: _nonEmpty(payload, 'trigger_id'),
-      responseUrl: _nonEmpty(payload, 'response_url'),
+      responseUrl: responseUrl.url,
     ),
   );
+}
+
+/// [payload]'s `response_url` where it may be absent: `url` null when it is
+/// absent, null or empty, as outside a message. Null, refused, when it is a
+/// URL that is not Slack's.
+({SlackResponseUrl? url})? _optionalResponseUrl(Map<String, Object?> payload) {
+  final wire = _nonEmpty(payload, 'response_url');
+  if (wire == null) return (url: null);
+  final url = SlackResponseUrl.parse(wire);
+  return url == null ? null : (url: url);
 }
 
 /// [map]'s [key] when it is a map, otherwise null.
@@ -637,12 +658,9 @@ SlackDelivery _blockActions(
         return SlackMalformed('block_actions action $reason');
     }
   }
-  final responseUrl = switch (_nonEmpty(payload, 'response_url')) {
-    null => null,
-    final wire => SlackResponseUrl.parse(wire),
-  };
-  if (responseUrl == null && payload.containsKey('response_url')) {
-    return const SlackMalformed(_responseUrlNotSlacks);
+  final responseUrl = _optionalResponseUrl(payload);
+  if (responseUrl == null) {
+    return const SlackMalformed('block_actions $_responseUrlNotSlacks');
   }
   final container = _mapOf(payload, 'container') ?? const {};
   final channelObject = _mapOf(payload, 'channel');
@@ -662,7 +680,7 @@ SlackDelivery _blockActions(
         _ => false,
       },
       threadTs: message == null ? null : _nonEmpty(message, 'thread_ts'),
-      responseUrl: responseUrl,
+      responseUrl: responseUrl.url,
     ),
   );
 }

@@ -6,42 +6,7 @@
 library;
 
 import 'slack_event.dart';
-
-/// Where a reply to an interaction can go: Slack's `response_url`, an https
-/// URL on `hooks.slack.com`. Up to 5 replies within 30 minutes, ephemeral
-/// unless sent `in_channel`. Only Slack's host parses, so a sender handed
-/// one can't be pointed anywhere else.
-final class SlackResponseUrl {
-  const SlackResponseUrl._(this.uri);
-
-  /// [s] as a response URL, or null when it is not https on
-  /// `hooks.slack.com`, or names a port or user.
-  static SlackResponseUrl? parse(String s) {
-    final uri = Uri.tryParse(s);
-    if (uri == null ||
-        !uri.isScheme('https') ||
-        uri.host != _host ||
-        uri.hasPort ||
-        uri.userInfo.isNotEmpty) {
-      return null;
-    }
-    return SlackResponseUrl._(uri);
-  }
-
-  static const _host = 'hooks.slack.com';
-
-  final Uri uri;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SlackResponseUrl && other.uri == uri;
-
-  @override
-  int get hashCode => uri.hashCode;
-
-  @override
-  String toString() => uri.toString();
-}
+import 'slack_response_url.dart';
 
 /// One interaction payload a typed case covers.
 sealed class SlackInteraction {

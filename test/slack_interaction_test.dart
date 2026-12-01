@@ -335,6 +335,18 @@ void main() {
       );
     });
 
+    for (final absent in [null, '']) {
+      test(
+        'a response_url of ${jsonEncode(absent)} is no URL, not a refusal',
+        () {
+          final b = read<SlackBlockActions>(
+            blockActions([picked('claude')], extra: {'response_url': absent}),
+          );
+          expect(b.responseUrl, isNull);
+        },
+      );
+    }
+
     test('its actions are a copy: changing the list built from changes '
         'nothing', () {
       final from = <SlackBlockAction>[
@@ -386,6 +398,23 @@ void main() {
         );
       });
     }
+
+    test('a payload named twice is malformed, not read as the later one', () {
+      final first = Uri.encodeQueryComponent(jsonEncode(messageAction()));
+      final second = Uri.encodeQueryComponent(
+        jsonEncode(
+          messageAction(
+            extra: {
+              'team': {'id': 'T2'},
+            },
+          ),
+        ),
+      );
+      expect(
+        readSlackDelivery(utf8.encode('payload=$first&payload=$second')),
+        isA<SlackMalformed>(),
+      );
+    });
 
     test('a slash command whose text is "payload=…" is still a command', () {
       final d = readSlackDelivery(
