@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- **Breaking:** on is_docking_station_api ^0.16.0 and is_relay ^0.12.0. No
+  code change: slack_relay uses only `RelayedEventSource` from the docking
+  station's API, and 0.16.0's new cases (`PersonChoseCallSettings`,
+  `CallSettingsChosen`, `logbookId:` on `readForTrajectoryFollowers`) are
+  for followers and modules.
+
 ## 0.11.0
 
 - **Breaking:** a new `SlackDelivery` case, `SlackDeliveredInteraction`,
