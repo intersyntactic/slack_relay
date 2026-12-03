@@ -4,9 +4,13 @@
 
 - **Breaking:** on is_docking_station_api ^0.16.0 and is_relay ^0.12.0. No
   code change: slack_relay uses only `RelayedEventSource` from the docking
-  station's API, and 0.16.0's new cases (`PersonChoseCallSettings`,
-  `CallSettingsChosen`, `logbookId:` on `readForTrajectoryFollowers`) are
-  for followers and modules.
+  station's API. What 0.16.0 changes is for followers and modules: new
+  cases on `DecisionReadForTrajectoryFollowers`, `TranslatedEvent`,
+  `EventAboutEarlierMessage` and `EventNotAdmittedToMission` (among them
+  `PersonChoseCallSettings`, `SettingsChoiceHasNoTrajectory` and
+  `CallSettingsChosenRead`), the `CallSettingsChosen` entry, and a
+  required `logbookId:` on `readForTrajectoryFollowers`, which no longer
+  hashes an entry into an `EntryId`.
 
 ## 0.11.0
 
