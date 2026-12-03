@@ -11,6 +11,10 @@
   it did, 512-deep nesting limit included. Nothing here catches
   `JsonFieldException`, which 0.17.0 replaced in the docking station's
   refusals, and nothing names an is_shapes type.
+- `pubspec.lock` is committed, so the relay program is built from a tag
+  against the versions it was tested with. It locks is_shapes 0.7.0, as the
+  other programs on this line do. A package depending on is_slack_relay
+  ignores it.
 
 ## 0.12.0
 
