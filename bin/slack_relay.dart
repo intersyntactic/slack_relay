@@ -12,7 +12,7 @@
 ///   PORT=8086                 optional; 8086 when unset
 ///   HOST=127.0.0.1            optional; loopback, for a proxy on this machine
 ///
-/// Slack: Event Subscriptions and Slash Commands both at
+/// Slack: Event Subscriptions, Slash Commands and Interactivity all at
 /// `https://<host>/webhook/slack`.
 library;
 

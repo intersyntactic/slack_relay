@@ -90,6 +90,67 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
   carries no actor: building a Slack actor id is the consuming module's job
   (`SlackActorId`).
 
+## What Slack supplies
+
+is_relay's DESIGN.md asks each source to answer these for itself. Slack's
+behaviour is from its docs (Events API, Slash Commands, Handling user
+interaction), read on 2026-12-03.
+
+1. **The check.** `SlackDeliveryCheck` is a `ChecksDeliveries`: it records
+   the body as Slack signed it and projects nothing, so the bytes a
+   translator reads are the bytes the signature covered.
+2. **The budget.** `slackRelayBudget` is 2.5 s. Slack wants a 2xx within
+   3 s for an event, a slash command and an interaction alike; the other
+   0.5 s is for the write and the answer to leave.
+3. **The body cap and the write-rate bound.** Bodies are capped at
+   is_relay's default of 1 MiB; Slack's deliveries are a few KB.
+   `bin/slack_relay.dart` bounds writes at 600 a minute with a burst of
+   100, a busy workspace's events with room after a quiet spell.
+4. **What happens after a 5xx.** Slack retries an *event* that gets any
+   answer but a 2xx, or none within 3 s: once almost at once, again after a
+   minute, and a last time after five, each marked with
+   `x-slack-retry-num` and `x-slack-retry-reason`. If more than 95% of
+   deliveries fail over an hour, Slack turns the app's event subscriptions
+   off until someone turns them back on (only for apps getting 1,000 or
+   more events an hour). A *slash command* or an *interaction* is not
+   retried: the person sees Slack's error and can try again. Slack has no
+   API to ask for any of them again, so there is no sweep to run; a command
+   or interaction that misses the 3 s is lost, and only the person's retry
+   recovers it.
+5. **What the signature covers.** The HMAC-SHA256 is over
+   `v0:<timestamp>:<body>`, keyed by the app's signing secret: the whole
+   body and the time it was sent. The check refuses a timestamp more than
+   5 minutes off either way, so a captured delivery can be replayed only
+   inside that window, and a replay is the same event decided once (point
+   7).
+6. **Nothing outside the signature decides what is recorded.** The check
+   reads two headers, `x-slack-request-timestamp` and `x-slack-signature`,
+   and each decides only whether the delivery is authentic. `Content-Type`,
+   `x-slack-retry-num` and `x-slack-retry-reason` are not read: the parse
+   reads the shape from the signed bytes, so a retry is recorded exactly
+   as the first attempt would have been.
+7. **Redelivery is harmless.** The relay builds no `EventKey`; the
+   consuming module does, from Slack's own ids for what happened, never
+   from the delivery. In is_slack_module 0.6.0 (`slack_event_translator.dart`),
+   within an address that always names the channel:
+   - a message is `message:<ts>`, its own `event.ts`;
+   - a `reaction_added` is `reaction:<item.ts>:<user>:<event_ts>`, the
+     message reacted to, who reacted and when.
+   A retry or a replayed body carries the same ids, so it gets the same key
+   and is decided once, even if its headers or its `at` differ. An
+   `app_mention`'s twin, edits, deletes, `reaction_removed`, slash commands
+   and interactions are admitted as nothing today, so they have no key.
+8. **Configuration fails closed, by not starting.** Without a signing
+   secret, a workspace on the allowlist, or the logbook's socket,
+   `bin/slack_relay.dart` exits with status 78 before it listens. There is
+   no "any workspace" and no empty secret to fall back to. While it is
+   down, Slack's events are retried as in point 4 and its commands and
+   interactions fail.
+
+The one-time `url_verification` handshake is recorded like any authentic
+delivery, and answered with its challenge only once it is; the translator
+admits nothing for it.
+
 ## Slack app configuration gotchas
 
 Three failures hit while wiring up the first consumer, none obvious from
