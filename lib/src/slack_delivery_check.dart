@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:crypto/crypto.dart';
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show RelayedEventSource;
 import 'package:is_relay/is_relay.dart';
 
