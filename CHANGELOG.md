@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0
+
+- **Breaking:** on is_relay ^0.15.0, and on is_relayed_event_vocabulary
+  ^0.1.0 in place of is_docking_station_api. `slackEventSource` is a
+  `RelayedEventSource` from the vocabulary, which is a different type from
+  is_docking_station_api 0.18's: a package that names both must take it from
+  the vocabulary. The relay wire is unchanged. slack_relay no longer depends
+  on the docking station's API at all, so a breaking release of it no longer
+  forces one here.
+- is_relay 0.15.0 brings is_logbook_client 0.7.0, and the vocabulary needs
+  is_logbook_format ^0.2.0, so the tests' dev dependency moves to it.
+  is_shapes stays locked at 0.7.0.
+
 ## 0.14.0
 
 - **Breaking:** on is_relay ^0.14.0, which moves is_logbook_client to
