@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0
+
+- **Breaking:** on checked_json ^0.5.0, is_docking_station_api ^0.18.0 and
+  is_relay ^0.13.0, which bring in is_shapes ^0.7.0; is_logbook_client
+  (for tests) moves to ^0.5.0 with them. No code change. checked_json 0.5.0
+  only adds readers (`strictly`, `parsed`, `oneOf`, `decoded`) and
+  reimplements its typed readers as shared code; `JsonObject.decode`, the
+  door this package reads a signed body through, accepts and refuses what
+  it did, 512-deep nesting limit included. Nothing here catches
+  `JsonFieldException`, which 0.17.0 replaced in the docking station's
+  refusals, and nothing names an is_shapes type.
+- `pubspec.lock` is committed, so the relay program is built from a tag
+  against the versions it was tested with. It locks is_shapes 0.7.0, as the
+  other programs on this line do. A package depending on is_slack_relay
+  ignores it.
+
 ## 0.12.0
 
 - **Breaking:** on is_docking_station_api ^0.16.0 and is_relay ^0.12.0. No
