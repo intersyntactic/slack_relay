@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- **Breaking:** on is_relay ^0.14.0, which moves is_logbook_client to
+  ^0.6.0. No code change. is_logbook_client 0.6.0 re-exports nothing, so
+  the tests take `Kind` from is_logbook_format and `ObjectId` from
+  is_content_id, both now named as dev dependencies, and is_logbook_client
+  is no longer one: nothing here imports it. is_shapes stays locked at
+  0.7.0.
+
 ## 0.13.0
 
 - **Breaking:** on checked_json ^0.5.0, is_docking_station_api ^0.18.0 and
