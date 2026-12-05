@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.2
+
+- On is_relay ^0.14.2, for the is_logbook 0.8.0 deploy window, which now
+  takes is_logbook_client 0.9.0: the lock moves to is_relay 0.14.2,
+  is_logbook_client 0.9.0 and is_logbook_format 0.2.3. is_shapes stays at
+  0.7.0, is_web_address_vocabulary at 0.1.4 and is_docking_station_api at
+  0.18.1. No code in this package changed.
+
 ## 0.14.1
 
 - On is_relay ^0.14.1, for the is_logbook 0.8.0 deploy window: the lock
