@@ -150,7 +150,20 @@ void main() {
       ('a user', 'https://me@hooks.slack.com/app/T1/1/abc'),
       ('no URL at all', 'hooks'),
     ]) {
-      test('a response_url with $name is malformed', () {
+      test('a response_url with $name is malformed, where it is required '
+          'and where it is not', () {
+        expect(
+          readSlackDelivery(
+            interaction(
+              blockActions([picked('x')], extra: {'response_url': url}),
+            ),
+          ),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            contains('hooks.slack.com'),
+          ),
+        );
         expect(
           readSlackDelivery(
             interaction(messageAction(extra: {'response_url': url})),
@@ -160,6 +173,33 @@ void main() {
             'reason',
             contains('hooks.slack.com'),
           ),
+        );
+      });
+    }
+
+    for (final (name, wire) in [
+      ('a number', 42),
+      ('an object', <String, Object?>{}),
+    ]) {
+      test('a response_url that is $name is malformed, never "none sent"', () {
+        final refused = isA<SlackMalformed>().having(
+          (m) => m.reason,
+          'reason',
+          'response_url is present but not valid',
+        );
+        expect(
+          readSlackDelivery(
+            interaction(
+              blockActions([picked('x')], extra: {'response_url': wire}),
+            ),
+          ),
+          refused,
+        );
+        expect(
+          readSlackDelivery(
+            interaction(messageAction(extra: {'response_url': wire})),
+          ),
+          refused,
         );
       });
     }

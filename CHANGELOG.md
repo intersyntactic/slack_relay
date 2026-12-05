@@ -15,13 +15,17 @@
 - **Breaking:** `SlackSigningSecret.sign` takes a `SlackRequestTimestamp`,
   the signed header's characters and its seconds. `SlackWorkspaces.of` takes
   `SlackWorkspaceId`s.
-- **Stricter:** an id or ts present in a delivery as anything but a string
-  (a number, an object) makes it `SlackMalformed`, refused 400 at the gate,
-  where before it was read as absent, which could place a reply as a new
-  thread. Absent means no key, JSON null, or an empty string. That is a
-  change for a message's `user` and a command's `user_id`, which were kept
-  as `''` when empty: a message's is now absent, and a command with an empty
-  `user_id` is malformed, as one with none already was.
+- **Stricter:** an id, ts or `response_url` present in a delivery as
+  anything but a string (a number, an object) makes it `SlackMalformed`,
+  refused 400 at the gate, where before it was read as absent, which could
+  place a reply as a new thread or drop an interaction's reply route. Slack
+  retries a 400, and enough of them turn the event subscription off; that
+  is the trade for never misreading a delivery.
+- **Stricter:** absent means no key, JSON null, or an empty string. These
+  fields were kept as `''` when empty and now count as absent: a message's
+  `user` (now null); a command's `user_id`, and a reaction's `user`,
+  `reaction`, `event_ts` and `item.ts`, which are required, so such a
+  delivery is now `SlackMalformed`, as one without them already was.
 
 ## 0.15.0
 

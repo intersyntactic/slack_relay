@@ -265,28 +265,30 @@ int? _hexDigit(int c) => switch (c) {
   _ => null,
 };
 
-/// [map]'s [key] when it is a non-empty string, otherwise null.
-String? _nonEmpty(Map<Object?, Object?> map, String key) => switch (map[key]) {
-  final String value when value.isNotEmpty => value,
-  _ => null,
-};
+/// [map]'s [key] as text; null when it is absent, JSON null or empty.
+/// Throws [_InvalidField] when it is present but not a string.
+String? _presentText(Map<Object?, Object?> map, String key) =>
+    switch (map[key]) {
+      null => null,
+      final String value when value.isEmpty => null,
+      final String value => value,
+      _ => throw _InvalidField(key),
+    };
 
 /// [map]'s [key] read by [parse]; null when it is absent, JSON null or
-/// empty. Throws [_InvalidField] for anything else [parse] refuses,
-/// including a value that is not a string.
+/// empty. Throws [_InvalidField] when it is present but not a string, or
+/// [parse] refuses it.
 T? _parsed<T extends Object>(
   Map<Object?, Object?> map,
   String key,
   T? Function(String) parse,
-) => switch (map[key]) {
+) => switch (_presentText(map, key)) {
   null => null,
-  final String value when value.isEmpty => null,
-  final String value => parse(value) ?? (throw _InvalidField(key)),
-  _ => throw _InvalidField(key),
+  final value => parse(value) ?? (throw _InvalidField(key)),
 };
 
-/// An id or ts present but not valid. Caught in
-/// [readSlackDelivery], which never throws.
+/// A field present but not valid. Caught in [readSlackDelivery], which
+/// never throws.
 final class _InvalidField implements Exception {
   const _InvalidField(this.key);
 
@@ -611,10 +613,11 @@ SlackDelivery _command(
 }
 
 /// [payload]'s `response_url` where it may be absent: `url` null when it is
-/// absent, null or empty, as outside a message. Null, refused, when it is a
-/// URL that is not Slack's.
+/// absent, JSON null or empty, as outside a message. Null, refused, when it
+/// is a URL that is not Slack's. Throws [_InvalidField] when it is present
+/// but not a string.
 ({SlackResponseUrl? url})? _optionalResponseUrl(Map<String, Object?> payload) {
-  final wire = _nonEmpty(payload, 'response_url');
+  final wire = _presentText(payload, 'response_url');
   if (wire == null) return (url: null);
   final url = SlackResponseUrl.parse(wire);
   return url == null ? null : (url: url);
@@ -647,7 +650,7 @@ SlackDelivery _shortcut(
 ) {
   final user = _interactionUserOf(payload);
   final callbackId = _parsed(payload, 'callback_id', SlackCallbackId.parse);
-  final responseUrl = _nonEmpty(payload, 'response_url');
+  final responseUrl = _presentText(payload, 'response_url');
   final channelObject = _mapOf(payload, 'channel');
   final channel = channelObject == null
       ? null
