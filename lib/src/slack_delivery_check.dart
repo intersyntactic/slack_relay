@@ -121,19 +121,12 @@ final class SlackWorkspaces {
     return kept.isEmpty ? null : SlackWorkspaces._(kept);
   }
 
-  /// A comma-separated list, as `SLACK_TEAM_IDS` holds it, blanks aside.
-  /// Null when none is left, or when one is not a team id.
-  static SlackWorkspaces? parse(String commaSeparated) {
-    final ids = <SlackWorkspaceId>[];
-    for (final part in commaSeparated.split(',')) {
-      final trimmed = part.trim();
-      if (trimmed.isEmpty) continue;
-      final id = SlackWorkspaceId.parse(trimmed);
-      if (id == null) return null;
-      ids.add(id);
-    }
-    return of(ids);
-  }
+  /// A comma-separated list, as `SLACK_TEAM_IDS` holds it, blanks and
+  /// spaces aside; null when none is left.
+  static SlackWorkspaces? parse(String commaSeparated) => of([
+    for (final part in commaSeparated.split(','))
+      ?SlackWorkspaceId.parse(part.trim()),
+  ]);
 
   final Set<SlackWorkspaceId> _ids;
 

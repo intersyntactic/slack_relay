@@ -6,22 +6,22 @@
   `SlackWorkspaceId`, `SlackEnterpriseId`, `SlackChannelId`, `SlackUserId`,
   `SlackBotId`, `SlackTs`, `SlackCallbackId`, `SlackActionId`,
   `SlackBlockId`, `SlackTriggerId`, `SlackCommandName`, `SlackReactionName`
-  and `SlackBlockElementType`. Each is made by `parse`, which returns null for
-  one Slack doesn't issue, keeps the exact characters (`toString` returns
-  them), and equals only its own type with the same characters, so a channel
-  id can't stand where a user id goes, nor a `bot_id` where a bot user's id
-  goes. Text, option values and labels stay `String`.
+  and `SlackBlockElementType`. Each is made by `parse`, which takes any
+  non-empty text (Slack documents no format for them, so none is guessed),
+  keeps the exact characters (`toString` returns them), and equals only its
+  own type with the same characters, so a channel id can't stand where a
+  user id goes, nor a `bot_id` where a bot user's id goes. Text, option
+  values and labels stay `String`.
 - **Breaking:** `SlackSigningSecret.sign` takes a `SlackRequestTimestamp`,
   the signed header's characters and its seconds. `SlackWorkspaces.of` takes
-  `SlackWorkspaceId`s, and `parse` refuses a list naming anything that is not
-  a team id.
-- **Stricter:** an id or ts present in a delivery but not valid, a value
-  that isn't a string included, makes it `SlackMalformed` (refused 400 at
-  the gate). Before, an invalid string was taken as sent and a non-string
-  read as absent. Absent means no key, JSON null, or an empty string. That
-  is a change for a message's `user` and a command's `user_id`, which were
-  kept as `''` when empty: a message's is now absent, and a command with an
-  empty `user_id` is malformed, as one with none already was.
+  `SlackWorkspaceId`s.
+- **Stricter:** an id or ts present in a delivery as anything but a string
+  (a number, an object) makes it `SlackMalformed`, refused 400 at the gate,
+  where before it was read as absent, which could place a reply as a new
+  thread. Absent means no key, JSON null, or an empty string. That is a
+  change for a message's `user` and a command's `user_id`, which were kept
+  as `''` when empty: a message's is now absent, and a command with an empty
+  `user_id` is malformed, as one with none already was.
 
 ## 0.15.0
 

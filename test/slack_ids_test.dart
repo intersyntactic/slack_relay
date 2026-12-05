@@ -21,19 +21,41 @@ Matcher malformedAt(String key) => isA<SlackMalformed>().having(
 );
 
 void main() {
-  group('ids Slack issues', () {
-    test('are upper-case letters and digits', () {
-      expect(
-        SlackWorkspaceId.parse('T0123ABCD'),
-        wire<SlackWorkspaceId>('T0123ABCD'),
-      );
+  group('ids', () {
+    test('are opaque: any non-empty text, kept exactly as sent', () {
+      // Slack documents no format, so none is guessed: these all pass.
+      for (final wireText in ['T0123ABCD', 'c1', 'C-1', 'x y', ' C1']) {
+        expect(SlackChannelId.parse(wireText), wire<SlackChannelId>(wireText));
+      }
+      expect(SlackWorkspaceId.parse('T1'), wire<SlackWorkspaceId>('T1'));
       expect(SlackEnterpriseId.parse('E1'), wire<SlackEnterpriseId>('E1'));
-      expect(SlackChannelId.parse('C1'), wire<SlackChannelId>('C1'));
       expect(SlackUserId.parse('W1'), wire<SlackUserId>('W1'));
       expect(SlackBotId.parse('B1'), wire<SlackBotId>('B1'));
-      for (final bad in ['', 'c1', 'C 1', 'C-1', ' C1', 'C1\n']) {
-        expect(SlackChannelId.parse(bad), isNull, reason: jsonEncode(bad));
-      }
+      expect(
+        SlackCommandName.parse('/deploy'),
+        wire<SlackCommandName>('/deploy'),
+      );
+      expect(SlackReactionName.parse('+1'), wire<SlackReactionName>('+1'));
+      expect(
+        SlackActionId.parse('pick colour'),
+        wire<SlackActionId>('pick colour'),
+      );
+    });
+
+    test('are never empty', () {
+      expect(SlackWorkspaceId.parse(''), isNull);
+      expect(SlackEnterpriseId.parse(''), isNull);
+      expect(SlackChannelId.parse(''), isNull);
+      expect(SlackUserId.parse(''), isNull);
+      expect(SlackBotId.parse(''), isNull);
+      expect(SlackTs.parse(''), isNull);
+      expect(SlackCallbackId.parse(''), isNull);
+      expect(SlackActionId.parse(''), isNull);
+      expect(SlackBlockId.parse(''), isNull);
+      expect(SlackTriggerId.parse(''), isNull);
+      expect(SlackCommandName.parse(''), isNull);
+      expect(SlackReactionName.parse(''), isNull);
+      expect(SlackBlockElementType.parse(''), isNull);
     });
 
     test('the same characters in two types are not equal', () {
@@ -44,53 +66,9 @@ void main() {
       expect(channel as Object == user, isFalse);
       expect('$channel', '$user');
     });
-  });
 
-  group('a ts', () {
-    test('is digits, a dot and digits, kept as sent', () {
-      expect(
-        SlackTs.parse('1355517523.000005'),
-        wire<SlackTs>('1355517523.000005'),
-      );
-      // Trailing zeros are characters Slack matches, not a number's.
+    test('a ts is its characters, not a number', () {
       expect(SlackTs.parse('1.10') == SlackTs.parse('1.1'), isFalse);
-      for (final bad in ['', '1', '1.', '.1', '1.1.1', '1e3.1', '-1.1']) {
-        expect(SlackTs.parse(bad), isNull, reason: bad);
-      }
-    });
-  });
-
-  group('names', () {
-    test('a command starts with / and holds no space', () {
-      expect(
-        SlackCommandName.parse('/deploy'),
-        wire<SlackCommandName>('/deploy'),
-      );
-      for (final bad in ['', '/', 'deploy', '/de ploy']) {
-        expect(SlackCommandName.parse(bad), isNull, reason: bad);
-      }
-    });
-
-    test('a reaction has no colons around it and no space', () {
-      for (final good in ['+1', 'x', 'thumbsup::skin-tone-2']) {
-        expect(SlackReactionName.parse(good), wire<SlackReactionName>(good));
-      }
-      for (final bad in ['', ':+1:', ':x', 'x:', 'thumbs up']) {
-        expect(SlackReactionName.parse(bad), isNull, reason: bad);
-      }
-    });
-
-    test('app-set ids are any non-empty text', () {
-      expect(
-        SlackActionId.parse('pick colour'),
-        wire<SlackActionId>('pick colour'),
-      );
-      expect(SlackBlockId.parse('a1B='), wire<SlackBlockId>('a1B='));
-      expect(SlackCallbackId.parse(''), isNull);
-      expect(SlackActionId.parse(''), isNull);
-      expect(SlackBlockId.parse(''), isNull);
-      expect(SlackTriggerId.parse(''), isNull);
-      expect(SlackBlockElementType.parse(''), isNull);
     });
   });
 
@@ -124,23 +102,35 @@ void main() {
   });
 
   group('a delivery', () {
-    test('with an id present but not Slack\'s is malformed', () {
-      expect(readSlackDelivery(message({'user': 'u1'})), malformedAt('user'));
-      expect(
-        readSlackDelivery(message({'bot_id': 'b 1'})),
-        malformedAt('bot_id'),
+    test('with ids in a form never seen before is recorded as sent', () {
+      // A guessed format would refuse these, and enough refusals turn
+      // Slack's event subscription off for every workspace.
+      final m = slackRecordedEvent(
+        utf8.encode(
+          jsonEncode({
+            'type': 'event_callback',
+            'team_id': 't-1',
+            'event': {
+              'type': 'message',
+              'channel': 'c1',
+              'user': 'u.1',
+              'ts': '1',
+              'thread_ts': 'thread one',
+            },
+          }),
+        ),
       );
       expect(
-        readSlackDelivery(message({'channel': 'c1'})),
-        malformedAt('channel'),
-      );
-    });
-
-    test('with a thread_ts present but not a ts is malformed, never a new '
-        'thread', () {
-      expect(
-        readSlackDelivery(message({'thread_ts': 'yesterday'})),
-        malformedAt('thread_ts'),
+        m,
+        isA<SlackMessage>()
+            .having(
+              (m) => m.workspace,
+              'workspace',
+              wire<SlackWorkspaceId>('t-1'),
+            )
+            .having((m) => m.channel, 'channel', wire<SlackChannelId>('c1'))
+            .having((m) => m.user, 'user', wire<SlackUserId>('u.1'))
+            .having((m) => m.threadTs, 'threadTs', wire<SlackTs>('thread one')),
       );
     });
 
@@ -178,11 +168,11 @@ void main() {
       );
     });
 
-    test('with a team id not Slack\'s is malformed', () {
+    test('with a team id that is not a string is malformed', () {
       final bytes = utf8.encode(
         jsonEncode({
           'type': 'event_callback',
-          'team_id': 't1',
+          'team_id': 7,
           'event': {'type': 'message', 'channel': 'C1', 'ts': '1.1'},
         }),
       );

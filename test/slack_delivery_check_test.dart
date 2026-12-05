@@ -191,11 +191,6 @@ void main() {
 
     test('there is no empty allowlist to take any workspace', () {
       expect(SlackWorkspaces.of(const []), isNull);
-      expect(
-        SlackWorkspaces.parse('T1, t2'),
-        isNull,
-        reason: 't2 is no team id',
-      );
       expect(SlackWorkspaces.parse(''), isNull);
       expect(SlackWorkspaces.parse(' , ,'), isNull);
     });

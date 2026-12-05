@@ -7,7 +7,7 @@
 /// form. A form is a slash command's fields, or an interaction's, whose one
 /// `payload` field holds JSON. Slack sends only those.
 ///
-/// An id or ts that is present must be valid, or the delivery is
+/// An id or ts that is present must be a string, or the delivery is
 /// [SlackMalformed]: one read as absent instead could place a reply as a
 /// new thread, or a person's message as no one's. Absent means no key, JSON
 /// null, or an empty string: a form field can't be null, so empty is the
