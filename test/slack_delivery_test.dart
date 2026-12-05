@@ -667,6 +667,13 @@ void main() {
       });
     }
 
+    test('a command sent as JSON null is no command', () {
+      expect(
+        readSlackDelivery(json({'team_id': 'T1', 'command': null})),
+        isA<SlackNotCovered>(),
+      );
+    });
+
     test('a subtype sent as JSON null is a plain send', () {
       expect(
         message(eventCallback({...msg, 'subtype': null}))!.subtype,

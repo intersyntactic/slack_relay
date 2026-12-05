@@ -195,13 +195,14 @@ enum _PayloadType {
   final String? wireName;
 
   /// The type [payload] names, else [command] when it has a `command`.
-  /// Throws [JsonFieldException] for a `type` that is not a string.
+  /// Throws [JsonFieldException] for a `type` or `command` that is not a
+  /// string.
   static _PayloadType? of(JsonObject payload) {
     final wire = payload.stringOrNull('type');
     for (final t in values) {
       if (t.wireName != null && t.wireName == wire) return t;
     }
-    return payload.has('command') ? command : null;
+    return payload.stringOrNull('command') == null ? null : command;
   }
 }
 
@@ -747,6 +748,16 @@ SlackBlockAction? _blockActionOf(
   SlackBlockElementType type,
   SlackTs? actionTs,
 ) {
+  // The declared type decides first: a button is a click whatever other
+  // fields it carries.
+  if (type == SlackBlockElementType.button) {
+    return SlackButtonClicked(
+      actionId: actionId,
+      blockId: blockId,
+      actionTs: actionTs,
+      value: action.stringOrNull('value'),
+    );
+  }
   // A select or radio group: the pick, or null when it was cleared.
   if (action.has('selected_option')) {
     final wireOption = action.raw('selected_option');
@@ -758,10 +769,7 @@ SlackBlockAction? _blockActionOf(
       );
     }
     final option = JsonObject.parse(wireOption);
-    final value = switch (option?.raw('value')) {
-      final String value => value,
-      _ => null,
-    };
+    final value = option?.stringOrNull('value');
     if (option == null || value == null) return null;
     return SlackOptionChosen(
       actionId: actionId,
@@ -769,14 +777,6 @@ SlackBlockAction? _blockActionOf(
       actionTs: actionTs,
       value: value,
       text: option.objectOrNull('text')?.stringOrNull('text'),
-    );
-  }
-  if (type == SlackBlockElementType.button) {
-    return SlackButtonClicked(
-      actionId: actionId,
-      blockId: blockId,
-      actionTs: actionTs,
-      value: action.stringOrNull('value'),
     );
   }
   return SlackBlockActionNotCovered(

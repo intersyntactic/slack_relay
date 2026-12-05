@@ -408,6 +408,29 @@ void main() {
     });
   });
 
+  test('a button is a click, even beside a selected_option', () {
+    for (final selected in [
+      null,
+      {'value': 'claude'},
+    ]) {
+      final b = read<SlackBlockActions>(
+        blockActions([
+          {
+            'type': 'button',
+            'action_id': 'go',
+            'block_id': 'b',
+            'value': 'yes',
+            'selected_option': selected,
+          },
+        ]),
+      );
+      expect(
+        b.actions.single,
+        isA<SlackButtonClicked>().having((c) => c.value, 'value', 'yes'),
+      );
+    }
+  });
+
   group('a field present but not the type Slack sends', () {
     final button = {
       'type': 'button',
@@ -435,6 +458,16 @@ void main() {
       ('shortcut message', messageAction(extra: {'message': 'x'}), 'message'),
       ('shortcut channel', messageAction(extra: {'channel': 'C1'}), 'channel'),
       ('button value', blockActions([button]), 'value'),
+      (
+        'option value',
+        blockActions([
+          {
+            ...picked('claude'),
+            'selected_option': {'value': 5},
+          },
+        ]),
+        'value',
+      ),
       (
         'option label as a string',
         blockActions([pickedWithTextAsString]),
