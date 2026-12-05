@@ -431,6 +431,53 @@ void main() {
     }
   });
 
+  test('an element type not covered stays not covered, even with a '
+      'selected_option', () {
+    for (final selected in [
+      null,
+      {'value': 'claude'},
+    ]) {
+      final b = read<SlackBlockActions>(
+        blockActions([
+          {
+            'type': 'datepicker',
+            'action_id': 'when',
+            'block_id': 'b',
+            'selected_option': selected,
+          },
+        ]),
+      );
+      expect(
+        b.actions.single,
+        isA<SlackBlockActionNotCovered>().having(
+          (a) => '${a.type}',
+          'type',
+          'datepicker',
+        ),
+      );
+    }
+  });
+
+  test('each option element type reads its pick', () {
+    for (final type in [
+      'static_select',
+      'external_select',
+      'radio_buttons',
+      'overflow',
+    ]) {
+      final b = read<SlackBlockActions>(
+        blockActions([
+          {...picked('claude'), 'type': type},
+        ]),
+      );
+      expect(
+        b.actions.single,
+        isA<SlackOptionChosen>().having((c) => c.value, 'value', 'claude'),
+        reason: type,
+      );
+    }
+  });
+
   group('a field present but not the type Slack sends', () {
     final button = {
       'type': 'button',

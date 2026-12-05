@@ -739,8 +739,31 @@ _BlockActionRead _blockAction(Object? element) {
       : _ActionRead(action);
 }
 
-/// The case for [action], or null for a `selected_option` that is neither
-/// null nor an option with a value.
+/// The block element types a [SlackBlockAction] case covers. Every other
+/// type is [SlackBlockActionNotCovered], whatever fields it carries.
+enum _CoveredElement {
+  button('button'),
+
+  /// The elements that report one pick as `selected_option`.
+  staticSelect('static_select'),
+  externalSelect('external_select'),
+  radioButtons('radio_buttons'),
+  overflow('overflow');
+
+  const _CoveredElement(this.wireName);
+  final String wireName;
+
+  static _CoveredElement? of(SlackBlockElementType type) {
+    for (final e in values) {
+      if (e.wireName == '$type') return e;
+    }
+    return null;
+  }
+}
+
+/// The case for [action], decided by its declared [type] alone; null for
+/// an option element whose `selected_option` is neither null nor an option
+/// with a value.
 SlackBlockAction? _blockActionOf(
   JsonObject action,
   SlackActionId actionId,
@@ -748,41 +771,47 @@ SlackBlockAction? _blockActionOf(
   SlackBlockElementType type,
   SlackTs? actionTs,
 ) {
-  // The declared type decides first: a button is a click whatever other
-  // fields it carries.
-  if (type == SlackBlockElementType.button) {
-    return SlackButtonClicked(
-      actionId: actionId,
-      blockId: blockId,
-      actionTs: actionTs,
-      value: action.stringOrNull('value'),
-    );
-  }
-  // A select or radio group: the pick, or null when it was cleared.
-  if (action.has('selected_option')) {
-    final wireOption = action.raw('selected_option');
-    if (wireOption == null) {
-      return SlackOptionCleared(
-        actionId: actionId,
-        blockId: blockId,
-        actionTs: actionTs,
-      );
-    }
-    final option = JsonObject.parse(wireOption);
-    final value = option?.stringOrNull('value');
-    if (option == null || value == null) return null;
-    return SlackOptionChosen(
-      actionId: actionId,
-      blockId: blockId,
-      actionTs: actionTs,
-      value: value,
-      text: option.objectOrNull('text')?.stringOrNull('text'),
-    );
-  }
-  return SlackBlockActionNotCovered(
+  final notCovered = SlackBlockActionNotCovered(
     actionId: actionId,
     blockId: blockId,
     actionTs: actionTs,
     type: type,
+  );
+  switch (_CoveredElement.of(type)) {
+    case null:
+      return notCovered;
+    case _CoveredElement.button:
+      return SlackButtonClicked(
+        actionId: actionId,
+        blockId: blockId,
+        actionTs: actionTs,
+        value: action.stringOrNull('value'),
+      );
+    case _CoveredElement.staticSelect ||
+        _CoveredElement.externalSelect ||
+        _CoveredElement.radioButtons ||
+        _CoveredElement.overflow:
+      break;
+  }
+  // The pick, or null when it was cleared. `has` tells a null, which means
+  // cleared, from no key at all.
+  if (!action.has('selected_option')) return notCovered;
+  final wireOption = action.raw('selected_option');
+  if (wireOption == null) {
+    return SlackOptionCleared(
+      actionId: actionId,
+      blockId: blockId,
+      actionTs: actionTs,
+    );
+  }
+  final option = JsonObject.parse(wireOption);
+  final value = option?.stringOrNull('value');
+  if (option == null || value == null) return null;
+  return SlackOptionChosen(
+    actionId: actionId,
+    blockId: blockId,
+    actionTs: actionTs,
+    value: value,
+    text: option.objectOrNull('text')?.stringOrNull('text'),
   );
 }

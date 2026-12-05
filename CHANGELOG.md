@@ -10,10 +10,16 @@
   `text` and `previous_message`, `edited`, the event's and the payload's
   `type`, `event`, `authorizations`, `team`, `enterprise`, `user`,
   `channel` and `message` objects, a reaction's `item` and `item.type`, a
-  command's `text`, the handshake's `challenge`, `actions`,
-  `container.is_ephemeral`, a button's `value`, and an option's label. A
-  field that is absent or JSON null still reads as absent.
-- `SlackBlockElementType.button`.
+  command's `text`, the handshake's `challenge`, a shortcut's
+  `message.text`, `actions`, `container` and its `is_ephemeral`, a button's
+  `value`, and an option's `value` and label. A field that is absent or
+  JSON null still reads as absent, `command` included.
+- **Stricter:** a block action's case is decided by its declared `type`
+  alone. A `button` is a `SlackButtonClicked` whatever else it carries; a
+  `selected_option` is read only on `static_select`, `external_select`,
+  `radio_buttons` and `overflow`; any other type is
+  `SlackBlockActionNotCovered`, where before a `selected_option` on it made
+  an option chosen or cleared.
 
 ## 0.16.0
 
