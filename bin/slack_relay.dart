@@ -31,7 +31,12 @@ Future<void> main() async {
   final secret = SlackSigningSecret.parse(env['SLACK_SIGNING_SECRET'] ?? '');
   if (secret == null) return abort('SLACK_SIGNING_SECRET is not set');
   final workspaces = SlackWorkspaces.parse(env['SLACK_TEAM_IDS'] ?? '');
-  if (workspaces == null) return abort('SLACK_TEAM_IDS names no workspace');
+  if (workspaces == null) {
+    return abort(
+      'SLACK_TEAM_IDS names no workspace, or one that is not a team id '
+      '(upper-case letters and digits)',
+    );
+  }
   final logbook = LogbookSocket.parse(env['LOGBOOK_SOCKET'] ?? '');
   if (logbook == null) return abort('LOGBOOK_SOCKET is not an absolute path');
   final rawPort = env['PORT'] ?? '';

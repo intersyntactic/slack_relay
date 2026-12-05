@@ -17,7 +17,7 @@ Uint8List message(Map<String, Object?> fields) => utf8.encode(
 Matcher malformedAt(String key) => isA<SlackMalformed>().having(
   (m) => m.reason,
   'reason',
-  '$key is not one Slack issues',
+  '$key is present but not valid',
 );
 
 void main() {
@@ -141,6 +141,29 @@ void main() {
       expect(
         readSlackDelivery(message({'thread_ts': 'yesterday'})),
         malformedAt('thread_ts'),
+      );
+    });
+
+    test('with an id or ts present but not a string is malformed, never '
+        'absent', () {
+      expect(
+        readSlackDelivery(message({'thread_ts': 1355517523.000005})),
+        malformedAt('thread_ts'),
+      );
+      expect(readSlackDelivery(message({'user': 42})), malformedAt('user'));
+      expect(
+        readSlackDelivery(message({'bot_id': <String, Object?>{}})),
+        malformedAt('bot_id'),
+      );
+    });
+
+    test('with an optional id sent as JSON null reads it as absent', () {
+      final m = slackRecordedEvent(message({'thread_ts': null, 'user': null}));
+      expect(
+        m,
+        isA<SlackMessage>()
+            .having((m) => m.rawThreadTs, 'rawThreadTs', isNull)
+            .having((m) => m.user, 'user', isNull),
       );
     });
 

@@ -15,9 +15,13 @@
   the signed header's characters and its seconds. `SlackWorkspaces.of` takes
   `SlackWorkspaceId`s, and `parse` refuses a list naming anything that is not
   a team id.
-- **Stricter:** an id or ts present in a delivery but not one Slack issues
-  makes it `SlackMalformed` (refused 400 at the gate), where before it was
-  taken as sent. An empty one still counts as absent.
+- **Stricter:** an id or ts present in a delivery but not valid, a value
+  that isn't a string included, makes it `SlackMalformed` (refused 400 at
+  the gate). Before, an invalid string was taken as sent and a non-string
+  read as absent. Absent means no key, JSON null, or an empty string. That
+  is a change for a message's `user` and a command's `user_id`, which were
+  kept as `''` when empty: a message's is now absent, and a command with an
+  empty `user_id` is malformed, as one with none already was.
 
 ## 0.15.0
 

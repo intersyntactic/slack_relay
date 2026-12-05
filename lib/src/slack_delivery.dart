@@ -7,9 +7,11 @@
 /// form. A form is a slash command's fields, or an interaction's, whose one
 /// `payload` field holds JSON. Slack sends only those.
 ///
-/// An id or ts that is present must be one Slack issues, or the delivery is
+/// An id or ts that is present must be valid, or the delivery is
 /// [SlackMalformed]: one read as absent instead could place a reply as a
-/// new thread, or a person's message as no one's. Empty counts as absent.
+/// new thread, or a person's message as no one's. Absent means no key, JSON
+/// null, or an empty string: a form field can't be null, so empty is the
+/// only way a form can say "none".
 library;
 
 import 'dart:convert';
@@ -109,13 +111,13 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
 
   try {
     return _typed(payload, type);
-  } on _NotSlacks catch (e) {
-    return SlackMalformed('${e.key} is not one Slack issues');
+  } on _InvalidField catch (e) {
+    return SlackMalformed('${e.key} is present but not valid');
   }
 }
 
-/// [payload] read as its [type]; throws [_NotSlacks] for an id or ts that
-/// is present but not one Slack issues.
+/// [payload] read as its [type]; throws [_InvalidField] for an id or ts that
+/// is present but not valid.
 SlackDelivery _typed(Map<String, Object?> payload, _PayloadType? type) {
   final team = _teamIdOf(payload);
   if (team == null) return const SlackMalformed('no team_id in payload');
@@ -269,22 +271,24 @@ String? _nonEmpty(Map<Object?, Object?> map, String key) => switch (map[key]) {
   _ => null,
 };
 
-/// [map]'s [key] read by [parse]; null when it is absent, empty or not a
-/// string. Throws [_NotSlacks] when [parse] refuses it.
+/// [map]'s [key] read by [parse]; null when it is absent, JSON null or
+/// empty. Throws [_InvalidField] for anything else [parse] refuses,
+/// including a value that is not a string.
 T? _parsed<T extends Object>(
   Map<Object?, Object?> map,
   String key,
   T? Function(String) parse,
 ) => switch (map[key]) {
-  final String value when value.isNotEmpty =>
-    parse(value) ?? (throw _NotSlacks(key)),
-  _ => null,
+  null => null,
+  final String value when value.isEmpty => null,
+  final String value => parse(value) ?? (throw _InvalidField(key)),
+  _ => throw _InvalidField(key),
 };
 
-/// An id or ts present but not one Slack issues. Caught in
+/// An id or ts present but not valid. Caught in
 /// [readSlackDelivery], which never throws.
-final class _NotSlacks implements Exception {
-  const _NotSlacks(this.key);
+final class _InvalidField implements Exception {
+  const _InvalidField(this.key);
 
   /// The field's key, for the [SlackMalformed] reason.
   final String key;
