@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:test/test.dart';
 
+import 'wire_matcher.dart';
+
 Uint8List json(Map<String, Object?> payload) =>
     utf8.encode(jsonEncode(payload));
 
@@ -43,11 +45,11 @@ void main() {
           'ts': '1.1',
         }),
       )!;
-      expect(m.botId, 'BCI');
+      expect(m.botId, wire<SlackBotId>('BCI'));
       expect(m.user, isNull);
       expect(m.subtype, SlackMessageSubtype.botMessage);
       expect(m.channelType, SlackChannelType.channel);
-      expect(m.deliveredForUser, 'UBOT');
+      expect(m.deliveredForUser, wire<SlackUserId>('UBOT'));
       expect(m.mention, isFalse);
     });
 
@@ -111,7 +113,7 @@ void main() {
           outer: {'enterprise_id': 'E1'},
         ),
       )!;
-      expect(m.enterprise, 'E1');
+      expect(m.enterprise, wire<SlackEnterpriseId>('E1'));
     });
 
     test('no enterprise, no authorizations: both null', () {
@@ -139,8 +141,8 @@ void main() {
           outer: {'enterprise_id': 'E1'},
         ),
       ) as SlackReactionAdded?;
-      expect(r?.deliveredForUser, 'UBOT');
-      expect(r?.enterprise, 'E1');
+      expect(r?.deliveredForUser, wire<SlackUserId>('UBOT'));
+      expect(r?.enterprise, wire<SlackEnterpriseId>('E1'));
     });
   });
 
@@ -152,9 +154,9 @@ void main() {
           '&command=%2Fmodel&text=opus',
         ),
       ) as SlackCommand?;
-      expect(c?.command, '/model');
+      expect(c?.command, wire<SlackCommandName>('/model'));
       expect(c?.text, 'opus');
-      expect(c?.enterprise, 'E1');
+      expect(c?.enterprise, wire<SlackEnterpriseId>('E1'));
       expect(c?.deliveredForUser, isNull);
     });
 
@@ -287,9 +289,9 @@ void main() {
           'thread_ts': '1.1',
         }),
       )!;
-      expect(m.threadTs, '1.1');
-      expect(m.rawThreadTs, '1.1');
-      expect(m.eventTs, '2.2');
+      expect(m.threadTs, wire<SlackTs>('1.1'));
+      expect(m.rawThreadTs, wire<SlackTs>('1.1'));
+      expect(m.eventTs, wire<SlackTs>('2.2'));
     });
 
     test('a top-level message anchors on its own ts', () {
@@ -301,7 +303,7 @@ void main() {
           'ts': '2.2',
         }),
       )!;
-      expect(m.threadTs, '2.2');
+      expect(m.threadTs, wire<SlackTs>('2.2'));
       expect(m.rawThreadTs, isNull);
     });
 
@@ -324,9 +326,9 @@ void main() {
           'item': {'type': 'message', 'channel': 'C1', 'ts': '1.1'},
         }),
       ) as SlackReactionRemoved?;
-      expect(r?.reaction, 'x');
-      expect(r?.targetTs, '1.1');
-      expect(r?.channel, 'C1');
+      expect(r?.reaction, wire<SlackReactionName>('x'));
+      expect(r?.targetTs, wire<SlackTs>('1.1'));
+      expect(r?.channel, wire<SlackChannelId>('C1'));
     });
 
     test('url_verification with no challenge is malformed', () {
@@ -387,15 +389,15 @@ void main() {
       final e = edited(
         edit(previous: {'text': 'Helo', 'ts': '1355517523.000005'}),
       )!;
-      expect(e.workspace, 'T1');
-      expect(e.channel, 'C1');
+      expect(e.workspace, wire<SlackWorkspaceId>('T1'));
+      expect(e.channel, wire<SlackChannelId>('C1'));
       expect(e.channelType, SlackChannelType.channel);
-      expect(e.deliveredForUser, 'UBOT');
-      expect(e.messageTs, '1355517523.000005');
-      expect(e.threadTs, '1355517523.000005');
-      expect(e.editTs, '1358878755.000001');
-      expect(e.author, 'U1');
-      expect(e.editedBy, 'U2');
+      expect(e.deliveredForUser, wire<SlackUserId>('UBOT'));
+      expect(e.messageTs, wire<SlackTs>('1355517523.000005'));
+      expect(e.threadTs, wire<SlackTs>('1355517523.000005'));
+      expect(e.editTs, wire<SlackTs>('1358878755.000001'));
+      expect(e.author, wire<SlackUserId>('U1'));
+      expect(e.editedBy, wire<SlackUserId>('U2'));
       expect(e.text, 'Hello, world!');
       expect(e.previousText, 'Helo');
       expect(e.rawEvent['subtype'], 'message_changed');
@@ -403,33 +405,33 @@ void main() {
 
     test('an edit of a reply anchors on the reply\'s thread_ts', () {
       final e = edited(edit(message: {'thread_ts': '1.1'}))!;
-      expect(e.threadTs, '1.1');
-      expect(e.rawThreadTs, '1.1');
-      expect(e.messageTs, '1355517523.000005');
+      expect(e.threadTs, wire<SlackTs>('1.1'));
+      expect(e.rawThreadTs, wire<SlackTs>('1.1'));
+      expect(e.messageTs, wire<SlackTs>('1355517523.000005'));
     });
 
     test('an edit of a top-level message anchors on its own ts', () {
       final e = edited(edit())!;
-      expect(e.threadTs, '1355517523.000005');
+      expect(e.threadTs, wire<SlackTs>('1355517523.000005'));
       expect(e.rawThreadTs, isNull);
     });
 
     test('an edit with no text (attachments only) is still read', () {
       final e = edited(edit(message: {'text': null}))!;
       expect(e.text, isNull);
-      expect(e.messageTs, '1355517523.000005');
+      expect(e.messageTs, wire<SlackTs>('1355517523.000005'));
     });
 
     test('an edit with no `edited` takes its time from the outer ts', () {
       final e = edited(edit(message: {'edited': null}))!;
-      expect(e.editTs, '1358878755.000001');
+      expect(e.editTs, wire<SlackTs>('1358878755.000001'));
       expect(e.editedBy, isNull);
     });
 
     test('a bot\'s edit has a bot_id and no author', () {
       final e = edited(edit(message: {'user': null, 'bot_id': 'B1'}))!;
       expect(e.author, isNull);
-      expect(e.botId, 'B1');
+      expect(e.botId, wire<SlackBotId>('B1'));
     });
 
     test('an edit with no message, no message.ts, or no time is malformed', () {
@@ -454,11 +456,11 @@ void main() {
 
     test('a delete names the gone message and when it went, not who', () {
       final d = deleted(delete())!;
-      expect(d.workspace, 'T1');
-      expect(d.channel, 'C1');
+      expect(d.workspace, wire<SlackWorkspaceId>('T1'));
+      expect(d.channel, wire<SlackChannelId>('C1'));
       expect(d.channelType, SlackChannelType.channel);
-      expect(d.deletedTs, '1358878749.000002');
-      expect(d.deletionTs, '1358878755.000001');
+      expect(d.deletedTs, wire<SlackTs>('1358878749.000002'));
+      expect(d.deletionTs, wire<SlackTs>('1358878755.000001'));
       expect(d.previousAuthor, isNull);
       expect(d.previousText, isNull);
       expect(d.rawEvent['subtype'], 'message_deleted');
@@ -474,8 +476,8 @@ void main() {
           previous: {'user': 'U1', 'text': 'bye', 'ts': '1358878749.000002'},
         ),
       )!;
-      expect(d.threadTs, '1358878749.000002');
-      expect(d.previousAuthor, 'U1');
+      expect(d.threadTs, wire<SlackTs>('1358878749.000002'));
+      expect(d.previousAuthor, wire<SlackUserId>('U1'));
       expect(d.previousText, 'bye');
     });
 
@@ -483,7 +485,7 @@ void main() {
       final d = deleted(
         delete(previous: {'ts': '1358878749.000002', 'thread_ts': '1.1'}),
       )!;
-      expect(d.threadTs, '1.1');
+      expect(d.threadTs, wire<SlackTs>('1.1'));
     });
 
     test('a delete with no deleted_ts or no ts is malformed', () {

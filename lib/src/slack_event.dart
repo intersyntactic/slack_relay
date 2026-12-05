@@ -1,3 +1,4 @@
+import 'slack_ids.dart';
 import 'slack_response_url.dart';
 
 /// Slack's record of one delivery, checked by the gate. Each case is named
@@ -21,18 +22,18 @@ sealed class SlackEvent {
   });
 
   /// The workspace's team id.
-  final String workspace;
+  final SlackWorkspaceId workspace;
 
-  final String channel;
+  final SlackChannelId channel;
 
   /// The Enterprise Grid org's id, when the workspace is in one.
-  final String? enterprise;
+  final SlackEnterpriseId? enterprise;
 
   /// The user the delivery was for: the outer payload's
   /// `authorizations[].user_id`, which for a bot install is the app's own bot
   /// user. Lets a consumer tell its own bot's messages from another bot's.
   /// Null for a slash command, which carries no authorizations.
-  final String? deliveredForUser;
+  final SlackUserId? deliveredForUser;
 }
 
 /// The Slack event types a [SlackEvent] can be read from.
@@ -157,15 +158,15 @@ final class SlackMessage extends SlackEvent {
 
   /// The conversation anchor: `thread_ts` when already in a thread, the
   /// message's own `ts` when it is a top-level send that will seed one.
-  final String threadTs;
+  final SlackTs threadTs;
 
   /// True for `app_mention`, false for a plain `message`.
   final bool mention;
 
-  final String? user;
+  final SlackUserId? user;
 
   /// The `bot_id` of the bot that posted it; null when a person did.
-  final String? botId;
+  final SlackBotId? botId;
 
   /// Null on `app_mention`, which Slack sends without one, and for a type
   /// [SlackChannelType] doesn't name.
@@ -174,14 +175,14 @@ final class SlackMessage extends SlackEvent {
   final String? text;
 
   /// The message's own `ts` (not necessarily [threadTs]).
-  final String? eventTs;
+  final SlackTs? eventTs;
 
   /// Null for a plain send.
   final SlackMessageSubtype? subtype;
 
   /// `event.thread_ts` exactly as Slack sent it, before being folded into
   /// [threadTs]. Null when the message was top-level.
-  final String? rawThreadTs;
+  final SlackTs? rawThreadTs;
 
   /// The full inner event, for a subtype no typed field here covers.
   final Map<String, Object?> rawEvent;
@@ -214,25 +215,25 @@ final class SlackMessageEdited extends SlackEvent {
   /// [SlackMessageDeleted.threadTs] it is never null, since `message` is a
   /// whole message, which carries `thread_ts` as a plain one does; Slack's
   /// edit docs show no reply, though. [rawThreadTs] says which it was.
-  final String threadTs;
+  final SlackTs threadTs;
 
   /// `message.thread_ts` exactly as Slack sent it; null when absent.
-  final String? rawThreadTs;
+  final SlackTs? rawThreadTs;
 
   /// The `ts` of the message edited, which an edit doesn't change.
-  final String messageTs;
+  final SlackTs messageTs;
 
   /// When it was edited: `message.edited.ts`, else the event's own `ts`.
-  final String editTs;
+  final SlackTs editTs;
 
   /// Who posted the message; null for a bot's.
-  final String? author;
+  final SlackUserId? author;
 
   /// The `bot_id` of the bot that posted it; null when a person did.
-  final String? botId;
+  final SlackBotId? botId;
 
   /// Who edited it, from `message.edited.user`, when Slack says.
-  final String? editedBy;
+  final SlackUserId? editedBy;
 
   final SlackChannelType? channelType;
 
@@ -263,20 +264,20 @@ final class SlackMessageDeleted extends SlackEvent {
   });
 
   /// The `ts` of the message deleted.
-  final String deletedTs;
+  final SlackTs deletedTs;
 
   /// When it was deleted: the event's own `ts`.
-  final String deletionTs;
+  final SlackTs deletionTs;
 
   /// The conversation anchor, read from `previous_message` by
   /// [SlackMessage.threadTs]'s rule. Null when Slack sent no
   /// `previous_message`, since then nothing says whether the message was a
   /// reply: placing it needs a lookup by `(channel, deletedTs)`, which is
   /// the consumer's.
-  final String? threadTs;
+  final SlackTs? threadTs;
 
   /// Who posted the message, from `previous_message`, when Slack says.
-  final String? previousAuthor;
+  final SlackUserId? previousAuthor;
 
   /// Its text, from `previous_message`, when Slack sends it.
   final String? previousText;
@@ -301,15 +302,15 @@ final class SlackReactionAdded extends SlackEvent {
     this.rawEvent = const {},
   });
 
-  final String user;
-  final String reaction;
+  final SlackUserId user;
+  final SlackReactionName reaction;
 
   /// The `ts` of the message reacted to. No `thread_ts` travels with a
   /// reaction event — resolving the journey needs a mirror lookup by
   /// `(channel, targetTs)`, which is the consumer's job.
-  final String targetTs;
+  final SlackTs targetTs;
 
-  final String eventTs;
+  final SlackTs eventTs;
   final Map<String, Object?> rawEvent;
 }
 
@@ -327,10 +328,10 @@ final class SlackReactionRemoved extends SlackEvent {
     this.rawEvent = const {},
   });
 
-  final String user;
-  final String reaction;
-  final String targetTs;
-  final String eventTs;
+  final SlackUserId user;
+  final SlackReactionName reaction;
+  final SlackTs targetTs;
+  final SlackTs eventTs;
   final Map<String, Object?> rawEvent;
 }
 
@@ -348,14 +349,14 @@ final class SlackCommand extends SlackEvent {
     this.responseUrl,
   });
 
-  final String user;
-  final String command;
+  final SlackUserId user;
+  final SlackCommandName command;
 
   /// Present only when Slack passes it; null for a top-level command.
-  final String? threadTs;
+  final SlackTs? threadTs;
 
   final String text;
-  final String? triggerId;
+  final SlackTriggerId? triggerId;
 
   /// Where a reply to the command can go; null when Slack sent none.
   final SlackResponseUrl? responseUrl;

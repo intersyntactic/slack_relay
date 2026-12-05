@@ -6,6 +6,7 @@
 library;
 
 import 'slack_event.dart';
+import 'slack_ids.dart';
 import 'slack_response_url.dart';
 
 /// One interaction payload a typed case covers.
@@ -17,13 +18,13 @@ sealed class SlackInteraction {
   });
 
   /// The workspace's team id: `team.id`, else `user.team_id`.
-  final String workspace;
+  final SlackWorkspaceId workspace;
 
   /// The Enterprise Grid org's id, when the workspace is in one.
-  final String? enterprise;
+  final SlackEnterpriseId? enterprise;
 
   /// Who interacted: `user.id`.
-  final String user;
+  final SlackUserId user;
 }
 
 /// A `message_action`: a message shortcut chosen from a message's menu.
@@ -43,24 +44,24 @@ final class SlackMessageShortcut extends SlackInteraction {
   });
 
   /// The shortcut's id, as configured on the app.
-  final String callbackId;
+  final SlackCallbackId callbackId;
 
-  final String channel;
+  final SlackChannelId channel;
 
   /// The `ts` of the message the shortcut was chosen on.
-  final String messageTs;
+  final SlackTs messageTs;
 
   /// The conversation anchor, by [SlackMessage.threadTs]'s rule:
   /// `message.thread_ts` when the message is in a thread, [messageTs] when
   /// not. Slack's docs don't show `thread_ts` on this payload, so a reply
   /// sent without it anchors on its own ts; [rawThreadTs] says which it was.
-  final String threadTs;
+  final SlackTs threadTs;
 
   /// `message.thread_ts` exactly as Slack sent it; null when absent.
-  final String? rawThreadTs;
+  final SlackTs? rawThreadTs;
 
   /// Who posted the message; null for a bot's.
-  final String? messageAuthor;
+  final SlackUserId? messageAuthor;
 
   final String? messageText;
 
@@ -89,10 +90,10 @@ final class SlackBlockActions extends SlackInteraction {
 
   /// `channel.id`, else `container.channel_id`; null for a block outside a
   /// message, such as the Home tab.
-  final String? channel;
+  final SlackChannelId? channel;
 
   /// The `ts` of the message holding the blocks: `container.message_ts`.
-  final String? containerMessageTs;
+  final SlackTs? containerMessageTs;
 
   /// `container.is_ephemeral`: the message was shown only to [user].
   final bool isEphemeral;
@@ -100,7 +101,7 @@ final class SlackBlockActions extends SlackInteraction {
   /// `message.thread_ts`, when Slack sends the message and it is a reply.
   /// Slack's docs don't say whether an ephemeral message is sent, so a
   /// reply that must be placed should carry its anchor in its own blocks.
-  final String? threadTs;
+  final SlackTs? threadTs;
 
   /// Where a reply can go; null for a block outside a message.
   final SlackResponseUrl? responseUrl;
@@ -114,9 +115,9 @@ sealed class SlackBlockAction {
     this.actionTs,
   });
 
-  final String actionId;
-  final String blockId;
-  final String? actionTs;
+  final SlackActionId actionId;
+  final SlackBlockId blockId;
+  final SlackTs? actionTs;
 }
 
 /// An option picked in a select or radio group: `selected_option`.
@@ -167,5 +168,5 @@ final class SlackBlockActionNotCovered extends SlackBlockAction {
     required this.type,
   });
 
-  final String type;
+  final SlackBlockElementType type;
 }

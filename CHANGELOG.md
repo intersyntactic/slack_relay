@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.16.0
+
+- **Breaking:** Slack's ids and timestamps are types, not `String`s:
+  `SlackWorkspaceId`, `SlackEnterpriseId`, `SlackChannelId`, `SlackUserId`,
+  `SlackBotId`, `SlackTs`, `SlackCallbackId`, `SlackActionId`,
+  `SlackBlockId`, `SlackTriggerId`, `SlackCommandName`, `SlackReactionName`
+  and `SlackBlockElementType`. Each is made by `parse`, which takes any
+  non-empty text (Slack documents no format for them, so none is guessed),
+  keeps the exact characters (`toString` returns them), and equals only its
+  own type with the same characters, so a channel id can't stand where a
+  user id goes, nor a `bot_id` where a bot user's id goes. Text, option
+  values and labels stay `String`.
+- **Breaking:** `SlackSigningSecret.sign` takes a `SlackRequestTimestamp`,
+  the signed header's characters and its seconds. `SlackWorkspaces.of` takes
+  `SlackWorkspaceId`s.
+- **Stricter:** an id, ts or `response_url` present in a delivery as
+  anything but a string (a number, an object) makes it `SlackMalformed`,
+  refused 400 at the gate, where before it was read as absent, which could
+  place a reply as a new thread or drop an interaction's reply route. Slack
+  retries a 400, and enough of them turn the event subscription off; that
+  is the trade for never misreading a delivery.
+- **Stricter:** absent means no key, JSON null, or an empty string. These
+  fields were kept as `''` when empty and now count as absent: a message's
+  `user` (now null); a command's `user_id`, and a reaction's `user`,
+  `reaction`, `event_ts` and `item.ts`, which are required, so such a
+  delivery is now `SlackMalformed`, as one without them already was.
+
 ## 0.15.0
 
 - **Breaking:** on is_relay ^0.15.0, and on is_relayed_event_vocabulary

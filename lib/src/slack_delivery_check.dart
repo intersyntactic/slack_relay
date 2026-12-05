@@ -16,6 +16,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'package:is_relay/is_relay.dart';
 
 import 'slack_delivery.dart';
+import 'slack_ids.dart';
 
 /// The source Slack deliveries are recorded as: kind `slack-event`.
 final slackEventSource = RelayedEventSource.parse('slack')!;
@@ -41,7 +42,7 @@ final class SlackSigningSecret {
 
   /// The hex HMAC-SHA256 Slack sends after `v0=`, over `v0:<timestamp>:` and
   /// [body].
-  String sign(String timestamp, List<int> body) {
+  String sign(SlackRequestTimestamp timestamp, List<int> body) {
     // Fed in two parts, so the body is never copied to sign it.
     late final Digest digest;
     Hmac(sha256, utf8.encode(_value)).startChunkedConversion(
@@ -57,14 +58,52 @@ final class SlackSigningSecret {
   String toString() => 'SlackSigningSecret(…)';
 }
 
+/// The `x-slack-request-timestamp` a delivery is signed with: whole seconds
+/// since the epoch, no later than the year 9999. Keeps the characters as
+/// sent, since the HMAC is over them, not over the number.
+final class SlackRequestTimestamp {
+  const SlackRequestTimestamp._(this._wire, this.seconds);
+
+  /// [s] as a timestamp, or null when it is not digits alone, or names a
+  /// time after the year 9999.
+  static SlackRequestTimestamp? parse(String s) {
+    // Bounded in whole seconds: a timestamp turned into a DateTime, or
+    // multiplied out, can throw or overflow.
+    if (!_digits.hasMatch(s)) return null;
+    final seconds = int.tryParse(s);
+    if (seconds == null || seconds > _latestSeconds) return null;
+    return SlackRequestTimestamp._(s, seconds);
+  }
+
+  static final _digits = RegExp(r'^[0-9]+$');
+
+  /// Seconds since the epoch in the year 9999: later is no timestamp.
+  static const _latestSeconds = 253402300799;
+
+  final String _wire;
+
+  /// Seconds since the epoch.
+  final int seconds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SlackRequestTimestamp && other._wire == _wire;
+
+  @override
+  int get hashCode => _wire.hashCode;
+
+  /// The characters exactly as sent.
+  @override
+  String toString() => _wire;
+}
+
 /// What the headers vouched for: a timestamp inside the window, and the
 /// signature offered for it, still to be compared against the body. Only
 /// [SlackDeliveryCheck.checkHeaders] makes one.
 final class SlackSignedHeaders {
   const SlackSignedHeaders._(this._timestamp, this._signature);
 
-  /// As sent: the HMAC is over these exact characters.
-  final String _timestamp;
+  final SlackRequestTimestamp _timestamp;
 
   /// The hex after `v0=`, lower-cased.
   final String _signature;
@@ -76,22 +115,22 @@ final class SlackSignedHeaders {
 final class SlackWorkspaces {
   const SlackWorkspaces._(this._ids);
 
-  /// [ids], blanks aside, or null when none is left.
-  static SlackWorkspaces? of(Iterable<String> ids) {
-    final kept = {
-      for (final id in ids)
-        if (id.trim().isNotEmpty) id.trim(),
-    };
-    return kept.isEmpty ? null : SlackWorkspaces._(Set.unmodifiable(kept));
+  /// [ids], or null when there are none.
+  static SlackWorkspaces? of(Iterable<SlackWorkspaceId> ids) {
+    final kept = Set<SlackWorkspaceId>.unmodifiable(ids);
+    return kept.isEmpty ? null : SlackWorkspaces._(kept);
   }
 
-  /// A comma-separated list, as `SLACK_TEAM_IDS` holds it.
-  static SlackWorkspaces? parse(String commaSeparated) =>
-      of(commaSeparated.split(','));
+  /// A comma-separated list, as `SLACK_TEAM_IDS` holds it, blanks and
+  /// spaces aside; null when none is left.
+  static SlackWorkspaces? parse(String commaSeparated) => of([
+    for (final part in commaSeparated.split(','))
+      ?SlackWorkspaceId.parse(part.trim()),
+  ]);
 
-  final Set<String> _ids;
+  final Set<SlackWorkspaceId> _ids;
 
-  bool contains(String workspace) => _ids.contains(workspace);
+  bool contains(SlackWorkspaceId workspace) => _ids.contains(workspace);
 }
 
 final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
@@ -118,23 +157,21 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
     DeliveryHeaders headers,
     DateTime now,
   ) {
-    final timestamp = headers['x-slack-request-timestamp'];
-    if (timestamp == null || timestamp.isEmpty) {
+    final wireTimestamp = headers['x-slack-request-timestamp'];
+    if (wireTimestamp == null || wireTimestamp.isEmpty) {
       return const HeadersRefused(
         RefusalStatus.unauthorized,
         'no x-slack-request-timestamp',
       );
     }
-    final seconds = int.tryParse(timestamp);
-    // Compared in whole seconds within a bounded range: a timestamp turned
-    // into a DateTime, or multiplied out, can throw or overflow.
-    if (seconds == null || seconds < 0 || seconds > _latestSeconds) {
+    final timestamp = SlackRequestTimestamp.parse(wireTimestamp);
+    if (timestamp == null) {
       return const HeadersRefused(
         RefusalStatus.unauthorized,
         'x-slack-request-timestamp is not a time',
       );
     }
-    final skew = now.millisecondsSinceEpoch ~/ 1000 - seconds;
+    final skew = now.millisecondsSinceEpoch ~/ 1000 - timestamp.seconds;
     if (skew.abs() > maxTimestampSkew.inSeconds) {
       return HeadersRefused(
         RefusalStatus.unauthorized,
@@ -162,7 +199,7 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
       return const Refuse(RefusalStatus.unauthorized, 'signature mismatch');
     }
     // Authentic from here: the workspace, then record.
-    final String workspace;
+    final SlackWorkspaceId workspace;
     switch (readSlackDelivery(body)) {
       case SlackHandshake(:final challenge):
         // No team on the handshake: the app may be installed nowhere yet.
@@ -181,7 +218,4 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
     }
     return const Record();
   }
-
-  /// Seconds since the epoch in the year 9999: later is no timestamp.
-  static const _latestSeconds = 253402300799;
 }
