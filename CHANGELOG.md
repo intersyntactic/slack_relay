@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0
+
+- **Breaking:** Slack's ids and timestamps are types, not `String`s:
+  `SlackWorkspaceId`, `SlackEnterpriseId`, `SlackChannelId`, `SlackUserId`,
+  `SlackBotId`, `SlackTs`, `SlackCallbackId`, `SlackActionId`,
+  `SlackBlockId`, `SlackTriggerId`, `SlackCommandName`, `SlackReactionName`
+  and `SlackBlockElementType`. Each is made by `parse`, which returns null for
+  one Slack doesn't issue, keeps the exact characters (`toString` returns
+  them), and equals only its own type with the same characters, so a channel
+  id can't stand where a user id goes, nor a `bot_id` where a bot user's id
+  goes. Text, option values and labels stay `String`.
+- **Breaking:** `SlackSigningSecret.sign` takes a `SlackRequestTimestamp`,
+  the signed header's characters and its seconds. `SlackWorkspaces.of` takes
+  `SlackWorkspaceId`s, and `parse` refuses a list naming anything that is not
+  a team id.
+- **Stricter:** an id or ts present in a delivery but not one Slack issues
+  makes it `SlackMalformed` (refused 400 at the gate), where before it was
+  taken as sent. An empty one still counts as absent.
+
 ## 0.15.0
 
 - **Breaking:** on is_relay ^0.15.0, and on is_relayed_event_vocabulary

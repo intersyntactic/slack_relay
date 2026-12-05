@@ -8,5 +8,6 @@ library;
 export 'src/slack_delivery.dart';
 export 'src/slack_delivery_check.dart';
 export 'src/slack_event.dart';
+export 'src/slack_ids.dart';
 export 'src/slack_interaction.dart';
 export 'src/slack_response_url.dart';

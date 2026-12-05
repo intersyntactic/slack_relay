@@ -19,7 +19,7 @@ final ts = '${now.millisecondsSinceEpoch ~/ 1000}';
 SlackDeliveryCheck check({Set<String> workspaces = const {team}}) =>
     SlackDeliveryCheck(
       secret: secret,
-      workspaces: SlackWorkspaces.of(workspaces)!,
+      workspaces: SlackWorkspaces.of(workspaces.map(workspaceId))!,
     );
 
 Uint8List json(Map<String, Object?> payload) =>
@@ -45,7 +45,11 @@ Map<String, String> signed(
   final t = timestamp ?? ts;
   return {
     'X-Slack-Request-Timestamp': t,
-    'X-Slack-Signature': 'v0=${secret.sign(t, body)}',
+    'X-Slack-Signature': switch (SlackRequestTimestamp.parse(t)) {
+      final parsed? => 'v0=${secret.sign(parsed, body)}',
+      // A timestamp the check must refuse before it reads the signature.
+      null => 'v0=00',
+    },
     'Content-Type': contentType,
   };
 }
@@ -75,12 +79,16 @@ Matcher refusedHeaders(RefusalStatus status) =>
 Matcher refused(RefusalStatus status) =>
     isA<Refuse>().having((r) => r.status, 'status', status);
 
+SlackWorkspaceId workspaceId(String s) => SlackWorkspaceId.parse(s)!;
+
 void main() {
   test('sign matches an HMAC-SHA256 computed elsewhere', () {
     // From: printf 'v0:1531420618:<body>' | openssl dgst -sha256 -hmac <secret>
     expect(
-      SlackSigningSecret.parse('test-signing-secret')!
-          .sign('1531420618', utf8.encode('team_id=T1&text=caf%C3%A9 {"a":1}')),
+      SlackSigningSecret.parse('test-signing-secret')!.sign(
+        SlackRequestTimestamp.parse('1531420618')!,
+        utf8.encode('team_id=T1&text=caf%C3%A9 {"a":1}'),
+      ),
       '0a784c6febdd31d7c51d49461cbd68974b844d307f4cd3a92f788afed5a2b5cf',
     );
   });
@@ -183,16 +191,20 @@ void main() {
 
     test('there is no empty allowlist to take any workspace', () {
       expect(SlackWorkspaces.of(const []), isNull);
-      expect(SlackWorkspaces.of(const ['', '  ']), isNull);
+      expect(
+        SlackWorkspaces.parse('T1, t2'),
+        isNull,
+        reason: 't2 is no team id',
+      );
       expect(SlackWorkspaces.parse(''), isNull);
       expect(SlackWorkspaces.parse(' , ,'), isNull);
     });
 
     test('a list of workspaces parses, blanks and spaces aside', () {
       final w = SlackWorkspaces.parse(' T1, ,T2 ')!;
-      expect(w.contains('T1'), isTrue);
-      expect(w.contains('T2'), isTrue);
-      expect(w.contains(''), isFalse);
+      expect(w.contains(workspaceId('T1')), isTrue);
+      expect(w.contains(workspaceId('T2')), isTrue);
+      expect(w.contains(workspaceId('T3')), isFalse);
     });
 
     test('changing the list after the check is built changes nothing', () {

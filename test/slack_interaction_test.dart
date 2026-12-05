@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:test/test.dart';
 
+import 'wire_matcher.dart';
+
 /// An interaction as Slack posts it: a form whose one field holds the JSON.
 Uint8List interaction(Map<String, Object?> payload) =>
     utf8.encode('payload=${Uri.encodeQueryComponent(jsonEncode(payload))}');
@@ -67,14 +69,14 @@ void main() {
   group('message shortcuts', () {
     test('a shortcut on a top-level message anchors on the message', () {
       final s = read<SlackMessageShortcut>(messageAction());
-      expect(s.workspace, 'T1');
-      expect(s.user, 'U1');
-      expect(s.callbackId, 'choose_model');
-      expect(s.channel, 'C1');
-      expect(s.messageTs, '1700000000.000200');
-      expect(s.threadTs, '1700000000.000200');
+      expect(s.workspace, wire<SlackWorkspaceId>('T1'));
+      expect(s.user, wire<SlackUserId>('U1'));
+      expect(s.callbackId, wire<SlackCallbackId>('choose_model'));
+      expect(s.channel, wire<SlackChannelId>('C1'));
+      expect(s.messageTs, wire<SlackTs>('1700000000.000200'));
+      expect(s.threadTs, wire<SlackTs>('1700000000.000200'));
       expect(s.rawThreadTs, isNull);
-      expect(s.messageAuthor, 'U2');
+      expect(s.messageAuthor, wire<SlackUserId>('U2'));
       expect(s.messageText, 'what do you think?');
       expect(s.responseUrl.toString(), 'https://hooks.slack.com/app/T1/1/abc');
       expect(s.enterprise, isNull);
@@ -92,9 +94,9 @@ void main() {
           },
         ),
       );
-      expect(s.messageTs, '1700000000.000200');
-      expect(s.threadTs, '1700000000.000100');
-      expect(s.rawThreadTs, '1700000000.000100');
+      expect(s.messageTs, wire<SlackTs>('1700000000.000200'));
+      expect(s.threadTs, wire<SlackTs>('1700000000.000100'));
+      expect(s.rawThreadTs, wire<SlackTs>('1700000000.000100'));
     });
 
     test('an Enterprise Grid org is read from enterprise.id', () {
@@ -105,7 +107,7 @@ void main() {
           },
         ),
       );
-      expect(s.enterprise, 'E1');
+      expect(s.enterprise, wire<SlackEnterpriseId>('E1'));
     });
 
     test('an org-wide install sends no team: user.team_id names it', () {
@@ -117,7 +119,7 @@ void main() {
           },
         ),
       );
-      expect(s.workspace, 'T7');
+      expect(s.workspace, wire<SlackWorkspaceId>('T7'));
     });
 
     for (final missing in [
@@ -179,10 +181,10 @@ void main() {
   group('block actions', () {
     test('an option picked in an ephemeral message', () {
       final b = read<SlackBlockActions>(blockActions([picked('gpt-5.5')]));
-      expect(b.workspace, 'T1');
-      expect(b.user, 'U1');
-      expect(b.channel, 'C1');
-      expect(b.containerMessageTs, '1700000000.000300');
+      expect(b.workspace, wire<SlackWorkspaceId>('T1'));
+      expect(b.user, wire<SlackUserId>('U1'));
+      expect(b.channel, wire<SlackChannelId>('C1'));
+      expect(b.containerMessageTs, wire<SlackTs>('1700000000.000300'));
       expect(b.isEphemeral, isTrue);
       expect(b.threadTs, isNull);
       expect(
@@ -190,11 +192,11 @@ void main() {
         'https://hooks.slack.com/actions/T1/1/def',
       );
       final a = b.actions.single as SlackOptionChosen;
-      expect(a.actionId, 'model');
-      expect(a.blockId, 'C1:1700000000.000100');
+      expect(a.actionId, wire<SlackActionId>('model'));
+      expect(a.blockId, wire<SlackBlockId>('C1:1700000000.000100'));
       expect(a.value, 'gpt-5.5');
       expect(a.text, 'GPT');
-      expect(a.actionTs, '1700000001.000100');
+      expect(a.actionTs, wire<SlackTs>('1700000001.000100'));
     });
 
     test('channel.id wins over the container\'s, and a message gives '
@@ -212,8 +214,8 @@ void main() {
           },
         ),
       );
-      expect(b.channel, 'C2');
-      expect(b.threadTs, '1700000000.000100');
+      expect(b.channel, wire<SlackChannelId>('C2'));
+      expect(b.threadTs, wire<SlackTs>('1700000000.000100'));
     });
 
     test('a cleared select is a SlackOptionCleared', () {
@@ -251,7 +253,7 @@ void main() {
         isA<SlackBlockActionNotCovered>().having(
           (a) => a.type,
           'type',
-          'datepicker',
+          wire<SlackBlockElementType>('datepicker'),
         ),
       );
     });
@@ -350,9 +352,16 @@ void main() {
     test('its actions are a copy: changing the list built from changes '
         'nothing', () {
       final from = <SlackBlockAction>[
-        const SlackButtonClicked(actionId: 'a', blockId: 'b'),
+        SlackButtonClicked(
+          actionId: SlackActionId.parse('a')!,
+          blockId: SlackBlockId.parse('b')!,
+        ),
       ];
-      final b = SlackBlockActions(workspace: 'T1', user: 'U1', actions: from);
+      final b = SlackBlockActions(
+        workspace: SlackWorkspaceId.parse('T1')!,
+        user: SlackUserId.parse('U1')!,
+        actions: from,
+      );
       from.clear();
       expect(b.actions, hasLength(1));
       expect(() => b.actions.clear(), throwsUnsupportedError);
@@ -376,7 +385,11 @@ void main() {
               'user': {'id': 'U1'},
             }),
           ),
-          isA<SlackNotCovered>().having((n) => n.workspace, 'workspace', 'T1'),
+          isA<SlackNotCovered>().having(
+            (n) => n.workspace,
+            'workspace',
+            wire<SlackWorkspaceId>('T1'),
+          ),
         );
       });
     }
