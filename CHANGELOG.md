@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.1
+
+- On is_relay ^0.14.1, for the is_logbook 0.8.0 deploy window: the lock
+  moves to is_relay 0.14.1, is_logbook_client 0.8.0, is_logbook_format
+  0.2.0 (the tests' dev dependency, now ^0.2.0) and is_docking_station_api
+  0.18.1, which the new format forces. is_shapes stays at 0.7.0 and
+  is_web_address_vocabulary at 0.1.4. No code change: is_relay 0.14.1's
+  `lib/` is identical to 0.14.0's, is_docking_station_api 0.18.1 only moves
+  `ObjectId`'s import to is_content_id, and is_logbook_client's changes are
+  all on the read side, which the relay never uses.
+
 ## 0.14.0
 
 - **Breaking:** on is_relay ^0.14.0, which moves is_logbook_client to
