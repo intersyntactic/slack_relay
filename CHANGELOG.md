@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+- **Stricter:** every field a delivery is read from must be the type Slack
+  sends when it is present, or the delivery is `SlackMalformed`, refused 400
+  at the gate. 0.16.0 did this for ids, timestamps and `response_url`; now
+  it covers the rest as well: a message's `subtype` (a non-string one was
+  read as a plain send), `text` and `channel_type`, an edit's and a delete's
+  `text` and `previous_message`, `edited`, the event's and the payload's
+  `type`, `event`, `authorizations`, `team`, `enterprise`, `user`,
+  `channel` and `message` objects, a reaction's `item` and `item.type`, a
+  command's `text`, the handshake's `challenge`, `actions`,
+  `container.is_ephemeral`, a button's `value`, and an option's label. A
+  field that is absent or JSON null still reads as absent.
+- `SlackBlockElementType.button`.
+
 ## 0.16.0
 
 - **Breaking:** Slack's ids and timestamps are types, not `String`s:

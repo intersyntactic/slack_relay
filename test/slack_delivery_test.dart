@@ -534,4 +534,144 @@ void main() {
       );
     });
   });
+
+  group('a field present but not the type Slack sends', () {
+    const msg = {'type': 'message', 'channel': 'C1', 'ts': '1.1'};
+    const changed = {
+      'type': 'message',
+      'subtype': 'message_changed',
+      'channel': 'C1',
+      'ts': '2.2',
+    };
+    const deleted = {
+      'type': 'message',
+      'subtype': 'message_deleted',
+      'channel': 'C1',
+      'ts': '2.2',
+      'deleted_ts': '1.1',
+    };
+    const reaction = {
+      'type': 'reaction_added',
+      'user': 'U1',
+      'reaction': 'x',
+      'event_ts': '2.2',
+    };
+    for (final (name, bytes, key) in [
+      // A non-string subtype once read as a plain send.
+      ('subtype', eventCallback({...msg, 'subtype': 7}), 'subtype'),
+      ('message text', eventCallback({...msg, 'text': 1}), 'text'),
+      (
+        'channel_type',
+        eventCallback({...msg, 'channel_type': 1}),
+        'channel_type',
+      ),
+      ('event type', eventCallback({...msg, 'type': 5}), 'type'),
+      (
+        'event',
+        json({'type': 'event_callback', 'team_id': 'T1', 'event': 'x'}),
+        'event',
+      ),
+      ('payload type', json({'type': 5, 'team_id': 'T1'}), 'type'),
+      (
+        'authorizations',
+        eventCallback(msg, outer: {'authorizations': 'x'}),
+        'authorizations',
+      ),
+      (
+        'team',
+        json({'type': 'event_callback', 'team': 'T1', 'event': msg}),
+        'team',
+      ),
+      (
+        'enterprise',
+        eventCallback(msg, outer: {'enterprise': 'E1'}),
+        'enterprise',
+      ),
+      (
+        'edited text',
+        eventCallback({
+          ...changed,
+          'message': {'ts': '1.1', 'text': 1},
+        }),
+        'text',
+      ),
+      (
+        'edited',
+        eventCallback({
+          ...changed,
+          'message': {'ts': '1.1', 'edited': 'x'},
+        }),
+        'edited',
+      ),
+      (
+        'previous text of an edit',
+        eventCallback({
+          ...changed,
+          'message': {'ts': '1.1'},
+          'previous_message': {'text': 1},
+        }),
+        'text',
+      ),
+      (
+        'previous message of an edit',
+        eventCallback({
+          ...changed,
+          'message': {'ts': '1.1'},
+          'previous_message': 'x',
+        }),
+        'previous_message',
+      ),
+      (
+        'previous text of a delete',
+        eventCallback({
+          ...deleted,
+          'previous_message': {'text': 1},
+        }),
+        'text',
+      ),
+      ('reaction item', eventCallback({...reaction, 'item': 'x'}), 'item'),
+      (
+        'reaction item type',
+        eventCallback({
+          ...reaction,
+          'item': {'type': 3, 'channel': 'C1', 'ts': '1.1'},
+        }),
+        'type',
+      ),
+      (
+        'command text',
+        json({
+          'command': '/x',
+          'team_id': 'T1',
+          'channel_id': 'C1',
+          'user_id': 'U1',
+          'text': 5,
+        }),
+        'text',
+      ),
+      (
+        'challenge',
+        json({'type': 'url_verification', 'challenge': 5}),
+        'challenge',
+      ),
+    ]) {
+      test('$name is malformed, never absent', () {
+        expect(
+          readSlackDelivery(bytes),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            '$key is present but not valid',
+          ),
+        );
+      });
+    }
+
+    test('a subtype sent as JSON null is a plain send', () {
+      expect(
+        message(eventCallback({...msg, 'subtype': null}))!.subtype,
+        isNull,
+      );
+    });
+  });
 }

@@ -142,6 +142,9 @@ final class SlackReactionName extends _SlackWireText {
 final class SlackBlockElementType extends _SlackWireText {
   const SlackBlockElementType._(super.wire);
 
+  /// A `button`, which `SlackButtonClicked` covers.
+  static const button = SlackBlockElementType._('button');
+
   /// [s] as an element type, or null when it is empty.
   static SlackBlockElementType? parse(String s) =>
       s.isEmpty ? null : SlackBlockElementType._(s);

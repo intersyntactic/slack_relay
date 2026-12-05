@@ -408,6 +408,65 @@ void main() {
     });
   });
 
+  group('a field present but not the type Slack sends', () {
+    final button = {
+      'type': 'button',
+      'action_id': 'go',
+      'block_id': 'b',
+      'value': 5,
+    };
+    final pickedWithTextAsString = {
+      ...picked('claude'),
+      'selected_option': {'value': 'claude', 'text': 'Claude'},
+    };
+    final pickedWithTextOfNumber = {
+      ...picked('claude'),
+      'selected_option': {
+        'value': 'claude',
+        'text': {'type': 'plain_text', 'text': 5},
+      },
+    };
+    for (final (name, payload, key) in [
+      (
+        'shortcut message text',
+        messageAction(message: {'ts': '1.1', 'text': 5}),
+        'text',
+      ),
+      ('shortcut message', messageAction(extra: {'message': 'x'}), 'message'),
+      ('shortcut channel', messageAction(extra: {'channel': 'C1'}), 'channel'),
+      ('button value', blockActions([button]), 'value'),
+      (
+        'option label as a string',
+        blockActions([pickedWithTextAsString]),
+        'text',
+      ),
+      ('option label text', blockActions([pickedWithTextOfNumber]), 'text'),
+      (
+        'is_ephemeral',
+        blockActions(
+          [picked('claude')],
+          extra: {
+            'container': {'channel_id': 'C1', 'is_ephemeral': 'yes'},
+          },
+        ),
+        'is_ephemeral',
+      ),
+      ('actions', blockActions([], extra: {'actions': 'x'}), 'actions'),
+      ('user', blockActions([picked('claude')], extra: {'user': 'U1'}), 'user'),
+    ]) {
+      test('$name is malformed, never absent', () {
+        expect(
+          readSlackDelivery(interaction(payload)),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            '$key is present but not valid',
+          ),
+        );
+      });
+    }
+  });
+
   group('the other interactions', () {
     for (final type in [
       'shortcut',
