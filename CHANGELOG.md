@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.18.0
+
+- **New:** `slackRefusalHeaders`, passed by `bin/slack_relay.dart` to
+  is_relay's `refusalHeaders`: a 403 and a 413 carry `x-slack-no-retry: 1`,
+  so Slack stops resending bytes that would be refused the same way. A 401
+  and a 400 carry nothing, and Slack's retries recover those events once
+  the secret, clock or parse is fixed.
+- **Dependencies:** is_relay ^0.17.0, is_relayed_event_vocabulary ^0.2.0,
+  and, for tests, is_logbook_format ^0.3.0.
+
 ## 0.17.0
 
 - **Stricter:** every field a delivery is read from must be the type Slack

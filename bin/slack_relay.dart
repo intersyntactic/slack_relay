@@ -52,6 +52,7 @@ Future<void> main() async {
     budget: slackRelayBudget,
     // A busy workspace's events, with room for a burst after a quiet spell.
     rate: WriteRateBound(perMinute: 600, burst: 100),
+    refusalHeaders: slackRefusalHeaders,
   );
   final server = await HttpServer.bind(address, port);
   stdout.writeln('slack relay on ${address.address}:${server.port}');

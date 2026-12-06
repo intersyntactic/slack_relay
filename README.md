@@ -117,6 +117,14 @@ interaction), read on 2026-12-03.
    API to ask for any of them again, so there is no sweep to run; a command
    or interaction that misses the 3 s is lost, and only the person's retry
    recovers it.
+
+   A 403 (a workspace not on the allowlist) and a 413 (a body over the
+   cap) carry `x-slack-no-retry: 1`, so Slack doesn't send those bytes
+   again for the same answer. A 401 and a 400 don't: Slack retries only
+   its own deliveries, so either means our secret, clock or parse is
+   wrong, and the retries recover the events once that is fixed.
+   `bin/slack_relay.dart` passes `slackRefusalHeaders` to is_relay's
+   `refusalHeaders`.
 5. **What the signature covers.** The HMAC-SHA256 is over
    `v0:<timestamp>:<body>`, keyed by the app's signing secret: the whole
    body and the time it was sent. The check refuses a timestamp more than

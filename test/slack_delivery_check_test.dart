@@ -328,6 +328,7 @@ void main() {
         path: slackRelayPath,
         budget: slackRelayBudget,
         rate: WriteRateBound(perMinute: 600, burst: 100),
+        refusalHeaders: slackRefusalHeaders,
         log: (_) {},
       );
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -337,14 +338,26 @@ void main() {
       url = Uri.parse('http://127.0.0.1:${server.port}${slackRelayPath.value}');
     });
 
-    Future<(int, String)> post(Uint8List body, Map<String, String> h) async {
+    Future<(int, String, String?)> postReadingNoRetry(
+      Uint8List body,
+      Map<String, String> h,
+    ) async {
       final client = HttpClient();
       addTearDown(client.close);
       final req = await client.postUrl(url);
       h.forEach(req.headers.set);
       req.add(body);
       final res = await req.close();
-      return (res.statusCode, await res.transform(utf8.decoder).join());
+      return (
+        res.statusCode,
+        await res.transform(utf8.decoder).join(),
+        res.headers.value('x-slack-no-retry'),
+      );
+    }
+
+    Future<(int, String)> post(Uint8List body, Map<String, String> h) async {
+      final (status, response, _) = await postReadingNoRetry(body, h);
+      return (status, response);
     }
 
     test('a mention is recorded as slack-event, and the translator\'s '
@@ -370,6 +383,42 @@ void main() {
       expect(status, 200);
       expect(jsonDecode(response), {'challenge': 'xyz'});
       expect(logbook.requests, hasLength(1));
+    });
+
+    test('a foreign workspace\'s 403 tells Slack not to retry', () async {
+      final body = mention(workspace: 'T999');
+      final (status, _, noRetry) = await postReadingNoRetry(
+        body,
+        signed(body, timestamp: _nowTs()),
+      );
+      expect((status, noRetry), (403, '1'));
+    });
+
+    test('a body over the cap is 413 and tells Slack not to retry', () async {
+      final body = Uint8List(RelayServer.defaultMaxBodyBytes + 1);
+      final (status, _, noRetry) = await postReadingNoRetry(
+        body,
+        signed(body, timestamp: _nowTs()),
+      );
+      expect((status, noRetry), (413, '1'));
+    });
+
+    test('a 401 and a 400 leave Slack free to retry', () async {
+      final body = mention();
+      final forged = signed(body, timestamp: _nowTs())
+        ..['X-Slack-Signature'] = 'v0=${'0' * 64}';
+      final (forgedStatus, _, forgedNoRetry) = await postReadingNoRetry(
+        body,
+        forged,
+      );
+      expect((forgedStatus, forgedNoRetry), (401, null));
+
+      final junk = utf8.encode('not a delivery');
+      final (junkStatus, _, junkNoRetry) = await postReadingNoRetry(
+        junk,
+        signed(junk, timestamp: _nowTs()),
+      );
+      expect((junkStatus, junkNoRetry), (400, null));
     });
 
     test('a forged signature is 401 and nothing is recorded', () async {
