@@ -41,13 +41,12 @@ final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
       ]),
     });
 
-/// Writes are bounded at a busy workspace's events, with room for a burst
-/// after a quiet spell.
-final slackWriteRate = WriteRateBound(perMinute: 600, burst: 100);
-
-/// The Slack relay: [check] on [slackRelayPath], within [slackRelayBudget]
-/// and [slackWriteRate], with [slackRefusalHeaders]. The bin, the README and
-/// the tests all build it here, so none of them can leave a setting out.
+/// The Slack relay: [check] on [slackRelayPath], within [slackRelayBudget],
+/// with [slackRefusalHeaders], and writes bounded at 600 a minute with a
+/// burst of 100 (a busy workspace's events, with room after a quiet spell).
+/// The bin, the README and the tests all build it here, so none of them can
+/// leave a setting out. Each relay gets its own bound: a [WriteRateBound]
+/// is a token bucket, and two relays sharing one would halve each other.
 RelayServer<SlackSignedHeaders> slackRelayServer({
   required SlackDeliveryCheck check,
   required LogbookSocket logbook,
@@ -57,7 +56,7 @@ RelayServer<SlackSignedHeaders> slackRelayServer({
   logbook: logbook,
   path: slackRelayPath,
   budget: slackRelayBudget,
-  rate: slackWriteRate,
+  rate: WriteRateBound(perMinute: 600, burst: 100),
   refusalHeaders: slackRefusalHeaders,
   log: log,
 );

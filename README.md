@@ -103,8 +103,8 @@ interaction), read on 2026-12-03.
    0.5 s is for the write and the answer to leave.
 3. **The body cap and the write-rate bound.** Bodies are capped at
    is_relay's default of 1 MiB; Slack's deliveries are a few KB.
-   `slackWriteRate` bounds writes at 600 a minute with a burst of 100, a
-   busy workspace's events with room after a quiet spell.
+   `slackRelayServer` bounds each relay's writes at 600 a minute with a
+   burst of 100, a busy workspace's events with room after a quiet spell.
 4. **What happens after a refusal.** Slack retries an *event* that gets any
    answer but a 2xx, or none within 3 s: once almost at once, again after a
    minute, and a last time after five, each marked with

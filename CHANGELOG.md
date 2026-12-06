@@ -3,7 +3,8 @@
 ## 0.18.0
 
 - **New:** `slackRelayServer`, the relay with every Slack setting (path,
-  budget, `slackWriteRate`, `slackRefusalHeaders`), which the bin uses.
+  budget, a write-rate bound of its own, `slackRefusalHeaders`), which the
+  bin uses.
 - **New:** `slackRefusalHeaders`, passed to is_relay's `refusalHeaders`: a
   413 carries `x-slack-no-retry: 1`, since
   bytes over the cap can only be refused again. A 401, 400 or 403 carries
