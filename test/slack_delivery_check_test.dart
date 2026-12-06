@@ -322,13 +322,9 @@ void main() {
 
     setUp(() async {
       logbook = await _FakeLogbook.start();
-      final relay = RelayServer(
+      final relay = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
-        path: slackRelayPath,
-        budget: slackRelayBudget,
-        rate: WriteRateBound(perMinute: 600, burst: 100),
-        refusalHeaders: slackRefusalHeaders,
         log: (_) {},
       );
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io' show stderr;
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
@@ -39,6 +40,30 @@ final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
         ResponseHeader.parse('x-slack-no-retry', '1')!,
       ]),
     });
+
+/// Writes are bounded at a busy workspace's events, with room for a burst
+/// after a quiet spell.
+final slackWriteRate = WriteRateBound(perMinute: 600, burst: 100);
+
+/// The Slack relay: [check] on [slackRelayPath], within [slackRelayBudget]
+/// and [slackWriteRate], with [slackRefusalHeaders]. The bin, the README and
+/// the tests all build it here, so none of them can leave a setting out.
+RelayServer<SlackSignedHeaders> slackRelayServer({
+  required SlackDeliveryCheck check,
+  required LogbookSocket logbook,
+  void Function(String line) log = writeLineToStderr,
+}) => RelayServer(
+  check: check,
+  logbook: logbook,
+  path: slackRelayPath,
+  budget: slackRelayBudget,
+  rate: slackWriteRate,
+  refusalHeaders: slackRefusalHeaders,
+  log: log,
+);
+
+/// [line] on stderr, as is_relay logs by default.
+void writeLineToStderr(String line) => stderr.writeln(line);
 
 /// The app's signing secret, from its Basic Information page. Never empty:
 /// an empty one would sign anything a guesser chose.

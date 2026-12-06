@@ -45,14 +45,9 @@ Future<void> main() async {
   );
   if (address == null) return abort('HOST "$rawHost" is not an IP address');
 
-  final relay = RelayServer(
+  final relay = slackRelayServer(
     check: SlackDeliveryCheck(secret: secret, workspaces: workspaces),
     logbook: logbook,
-    path: slackRelayPath,
-    budget: slackRelayBudget,
-    // A busy workspace's events, with room for a burst after a quiet spell.
-    rate: WriteRateBound(perMinute: 600, burst: 100),
-    refusalHeaders: slackRefusalHeaders,
   );
   final server = await HttpServer.bind(address, port);
   stdout.writeln('slack relay on ${address.address}:${server.port}');

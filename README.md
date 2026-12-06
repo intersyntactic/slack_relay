@@ -34,16 +34,14 @@ delivery is answered 503.
 Or build one yourself:
 
 ```dart
-final relay = RelayServer(
+// On /webhook/slack, within 2.5 s (Slack sends again after 3 s), at most
+// 600 writes a minute, and x-slack-no-retry on a 413.
+final relay = slackRelayServer(
   check: SlackDeliveryCheck(
     secret: SlackSigningSecret.parse(secretFromEnv)!,
     workspaces: SlackWorkspaces.parse('T0123')!, // never empty
   ),
   logbook: LogbookSocket.parse(socketFromEnv)!,
-  path: slackRelayPath, // /webhook/slack
-  budget: slackRelayBudget, // 2.5 s: Slack sends again after 3 s
-  rate: WriteRateBound(perMinute: 600, burst: 100),
-  refusalHeaders: slackRefusalHeaders, // x-slack-no-retry on a 413
 );
 await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
 ```
@@ -105,8 +103,8 @@ interaction), read on 2026-12-03.
    0.5 s is for the write and the answer to leave.
 3. **The body cap and the write-rate bound.** Bodies are capped at
    is_relay's default of 1 MiB; Slack's deliveries are a few KB.
-   `bin/slack_relay.dart` bounds writes at 600 a minute with a burst of
-   100, a busy workspace's events with room after a quiet spell.
+   `slackWriteRate` bounds writes at 600 a minute with a burst of 100, a
+   busy workspace's events with room after a quiet spell.
 4. **What happens after a refusal.** Slack retries an *event* that gets any
    answer but a 2xx, or none within 3 s: once almost at once, again after a
    minute, and a last time after five, each marked with
@@ -124,9 +122,8 @@ interaction), read on 2026-12-03.
    other refusal leaves Slack free to retry. A 401, 400 or 403 for a
    delivery Slack really sent means our secret, clock, parse or
    `SLACK_TEAM_IDS` is wrong, and a retry that lands after the fix (and a
-   restart) is recorded.
-   `bin/slack_relay.dart` passes `slackRefusalHeaders` to is_relay's
-   `refusalHeaders`.
+   restart) is recorded. `slackRelayServer`, which the bin uses, passes
+   `slackRefusalHeaders` to is_relay's `refusalHeaders`.
 5. **What the signature covers.** The HMAC-SHA256 is over
    `v0:<timestamp>:<body>`, keyed by the app's signing secret: the whole
    body and the time it was sent. The check refuses a timestamp more than
@@ -184,5 +181,5 @@ Slack's own error messages:
 
 ```yaml
 dependencies:
-  is_slack_relay: ^0.11.0
+  is_slack_relay: ^0.18.0
 ```
