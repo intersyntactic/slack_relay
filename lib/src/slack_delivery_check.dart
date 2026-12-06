@@ -29,17 +29,16 @@ final slackRelayPath = RelayPath.parse('/webhook/slack')!;
 /// an answer.
 const slackRelayBudget = Duration(milliseconds: 2500);
 
-/// `x-slack-no-retry: 1` on a 403 and a 413, which Slack's retry of the same
-/// signed bytes would get again. Never on a 401 or a 400: Slack retries only
-/// its own deliveries, so either means our secret, clock or parse is wrong,
-/// and the retries recover the events once that is fixed.
-final slackRefusalHeaders = {
-  for (final status in [
-    FinalRefusalStatus.forbidden,
-    FinalRefusalStatus.payloadTooLarge,
-  ])
-    status: [ResponseHeader.parse('x-slack-no-retry', '1')!],
-};
+/// `x-slack-no-retry: 1` on a 413 only: bytes over the cap stay over it, so
+/// a retry can only be refused again. Every other refusal Slack may retry. A
+/// 401, 400 or 403 for a delivery Slack really sent means our secret, clock,
+/// parse or `SLACK_TEAM_IDS` is wrong, and a retry after the fix records it.
+final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
+    Map.unmodifiable({
+      FinalRefusalStatus.payloadTooLarge: List<ResponseHeader>.unmodifiable([
+        ResponseHeader.parse('x-slack-no-retry', '1')!,
+      ]),
+    });
 
 /// The app's signing secret, from its Basic Information page. Never empty:
 /// an empty one would sign anything a guesser chose.

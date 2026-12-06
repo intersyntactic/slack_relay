@@ -43,6 +43,7 @@ final relay = RelayServer(
   path: slackRelayPath, // /webhook/slack
   budget: slackRelayBudget, // 2.5 s: Slack sends again after 3 s
   rate: WriteRateBound(perMinute: 600, burst: 100),
+  refusalHeaders: slackRefusalHeaders, // x-slack-no-retry on a 413
 );
 await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
 ```
@@ -106,7 +107,7 @@ interaction), read on 2026-12-03.
    is_relay's default of 1 MiB; Slack's deliveries are a few KB.
    `bin/slack_relay.dart` bounds writes at 600 a minute with a burst of
    100, a busy workspace's events with room after a quiet spell.
-4. **What happens after a 5xx.** Slack retries an *event* that gets any
+4. **What happens after a refusal.** Slack retries an *event* that gets any
    answer but a 2xx, or none within 3 s: once almost at once, again after a
    minute, and a last time after five, each marked with
    `x-slack-retry-num` and `x-slack-retry-reason`. If more than 95% of
@@ -118,11 +119,12 @@ interaction), read on 2026-12-03.
    or interaction that misses the 3 s is lost, and only the person's retry
    recovers it.
 
-   A 403 (a workspace not on the allowlist) and a 413 (a body over the
-   cap) carry `x-slack-no-retry: 1`, so Slack doesn't send those bytes
-   again for the same answer. A 401 and a 400 don't: Slack retries only
-   its own deliveries, so either means our secret, clock or parse is
-   wrong, and the retries recover the events once that is fixed.
+   Only a 413 (a body over the cap) carries `x-slack-no-retry: 1`: those
+   bytes stay over the cap, so a retry could only be refused again. Every
+   other refusal leaves Slack free to retry. A 401, 400 or 403 for a
+   delivery Slack really sent means our secret, clock, parse or
+   `SLACK_TEAM_IDS` is wrong, and a retry that lands after the fix (and a
+   restart) is recorded.
    `bin/slack_relay.dart` passes `slackRefusalHeaders` to is_relay's
    `refusalHeaders`.
 5. **What the signature covers.** The HMAC-SHA256 is over
