@@ -165,34 +165,34 @@ packages:
     dependency: transitive
     description:
       name: is_logbook_client
-      sha256: e2888ef76c152aa24bd48175ab2cee292de7909eddf8693e2519581b52d850ec
+      sha256: "517a64808b6a6727589c73b960d55332302fe3e67e2e81493297bbc6ff82465f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.11.0"
   is_logbook_format:
     dependency: "direct dev"
     description:
       name: is_logbook_format
-      sha256: f719c161a2aa6eaed0cbdccdb543d4f678bbae911de5b4dc5163f8b70aaf89ef
+      sha256: "02607f5d9a48d95d6e65555f885437f7915b881ca323ddb086d47c1a296b7565"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.5.0"
   is_relay:
     dependency: "direct main"
     description:
       name: is_relay
-      sha256: "20520ee26edc01069d41cf7471e855a11a0ff4353473bc450ec262353def5404"
+      sha256: "873cae8c1268b46ef6a2c2102ea20533a29c5d070a67f91381e033cd327c85b2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.18.0"
   is_relayed_event_vocabulary:
     dependency: "direct main"
     description:
       name: is_relayed_event_vocabulary
-      sha256: "444445597350e29bbb4f4450105de6b04a282d28a78714512665b9210c17b171"
+      sha256: "2c76319f4bec3477213dbc79ac27f28b2be1729ffd8a7f79f593698daab9fe38"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.4.0"
   is_shapes:
     dependency: transitive
     description:

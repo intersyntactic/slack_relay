@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.0
+
+- **New:** `slackRelayServer`, the relay with every Slack setting (path,
+  budget, a write-rate bound of its own, `slackRefusalHeaders`), which the
+  bin uses.
+- **New:** `slackRefusalHeaders`, passed to is_relay's `refusalHeaders`: a
+  413 carries `x-slack-no-retry: 1`, since
+  bytes over the cap can only be refused again. A 401, 400 or 403 carries
+  nothing, so Slack's retries recover those events once the secret, clock,
+  parse or `SLACK_TEAM_IDS` is fixed.
+- **Dependencies:** is_relay ^0.18.0, is_relayed_event_vocabulary ^0.4.0,
+  and, for tests, is_logbook_format ^0.5.0: the dispatch cutover's set, on
+  is_logbook_client 0.11.0. The relay and vocabulary libraries are unchanged
+  since is_relay 0.17.0; the format's renamed write refusals still reach
+  Slack as a 503.
+- **Changed, from is_relay 0.16.0:** a body that breaks off mid-read is
+  answered 408, which Slack retries, not 400.
+
 ## 0.17.0
 
 - **Stricter:** every field a delivery is read from must be the type Slack

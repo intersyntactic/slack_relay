@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io' show stderr;
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
@@ -28,6 +29,40 @@ final slackRelayPath = RelayPath.parse('/webhook/slack')!;
 /// A whole request's time. Slack sends a delivery again after 3 s without
 /// an answer.
 const slackRelayBudget = Duration(milliseconds: 2500);
+
+/// `x-slack-no-retry: 1` on a 413 only: bytes over the cap stay over it, so
+/// a retry can only be refused again. Every other refusal Slack may retry. A
+/// 401, 400 or 403 for a delivery Slack really sent means our secret, clock,
+/// parse or `SLACK_TEAM_IDS` is wrong, and a retry after the fix records it.
+final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
+    Map.unmodifiable({
+      FinalRefusalStatus.payloadTooLarge: List<ResponseHeader>.unmodifiable([
+        ResponseHeader.parse('x-slack-no-retry', '1')!,
+      ]),
+    });
+
+/// The Slack relay: [check] on [slackRelayPath], within [slackRelayBudget],
+/// with [slackRefusalHeaders], and writes bounded at 600 a minute with a
+/// burst of 100 (a busy workspace's events, with room after a quiet spell).
+/// The bin, the README and the tests all build it here, so none of them can
+/// leave a setting out. Each relay gets its own bound: a [WriteRateBound]
+/// is a token bucket, and two relays sharing one would halve each other.
+RelayServer<SlackSignedHeaders> slackRelayServer({
+  required SlackDeliveryCheck check,
+  required LogbookSocket logbook,
+  void Function(String line) log = writeLineToStderr,
+}) => RelayServer(
+  check: check,
+  logbook: logbook,
+  path: slackRelayPath,
+  budget: slackRelayBudget,
+  rate: WriteRateBound(perMinute: 600, burst: 100),
+  refusalHeaders: slackRefusalHeaders,
+  log: log,
+);
+
+/// [line] on stderr, as is_relay logs by default.
+void writeLineToStderr(String line) => stderr.writeln(line);
 
 /// The app's signing secret, from its Basic Information page. Never empty:
 /// an empty one would sign anything a guesser chose.
