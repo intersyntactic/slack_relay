@@ -387,6 +387,41 @@ void main() {
       expect(logbook.requests, hasLength(1));
     });
 
+    test('each relay has its own write-rate bound', () async {
+      final other = slackRelayServer(
+        check: check(),
+        logbook: logbook.socket,
+        log: (_) {},
+      );
+      final otherServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(otherServer.close);
+      other.serve(otherServer).ignore();
+      final otherUrl = url.replace(port: otherServer.port);
+
+      final client = HttpClient();
+      addTearDown(client.close);
+      Future<int> postTo(Uri to) async {
+        final body = mention();
+        final req = await client.postUrl(to);
+        signed(body, timestamp: _nowTs()).forEach(req.headers.set);
+        req.add(body);
+        final res = await req.close();
+        await res.drain<void>();
+        return res.statusCode;
+      }
+
+      // The bucket refills while this runs, so post until it is empty.
+      var status = 200;
+      for (var i = 0; i < 1000 && status == 200; i++) {
+        status = await postTo(url);
+      }
+      expect(status, 429);
+      expect(await postTo(otherUrl), 200);
+    });
+
     test('a body over the cap is 413 and tells Slack not to retry, '
         'whether its length is declared or chunked', () async {
       // Declared: the relay answers from the header alone, so no body is
