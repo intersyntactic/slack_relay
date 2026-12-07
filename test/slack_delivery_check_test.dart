@@ -419,7 +419,11 @@ void main() {
         status = await postTo(url);
       }
       expect(status, 429);
-      expect(await postTo(otherUrl), 200);
+      // A burst, not one post: a shared bucket earns a token back every
+      // 100 ms, but 50 in a row would take it 5 s.
+      for (var i = 0; i < 50; i++) {
+        expect(await postTo(otherUrl), 200, reason: 'post $i to the other');
+      }
     });
 
     test('a body over the cap is 413 and tells Slack not to retry, '
