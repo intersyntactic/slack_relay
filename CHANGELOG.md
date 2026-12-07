@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+
+- **Lock:** is_shapes 0.7.1 (was 0.7.0), as every dispatch cutover build
+  locks it. Its library differs only in a doc comment. No code change.
+
 ## 0.18.0
 
 - **New:** `slackRelayServer`, the relay with every Slack setting (path,
