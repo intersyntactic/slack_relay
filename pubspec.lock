@@ -197,10 +197,10 @@ packages:
     dependency: transitive
     description:
       name: is_shapes
-      sha256: "84b13aa8a42b62248d4a0801e972c489e5dc5940c866a5d0f35ee70a58348e6d"
+      sha256: c38cb295dca99350d6f0e1dd081e13bcbbfa7ed62b08d8960c7f4c8011c36162
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.7.1"
   lints:
     dependency: "direct dev"
     description:
