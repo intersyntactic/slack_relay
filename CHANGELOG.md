@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.2
+
+- **Lock:** is_logbook_format 0.5.2, the checked_json 0.6 window's pin.
+  0.5.2 adds three refusal reasons (`take-body`, `take-user-not-sender`,
+  `driver-version-expected-body`), all final; the relay sends neither a
+  `take` nor a `driver-version-expected`. No code change.
+
 ## 0.20.1
 
 - **Lock:** is_logbook_format 0.5.1, the checked_json 0.6 window's pin.
