@@ -271,11 +271,37 @@ void main() {
         '$before"team\\u005fid":"T2",$event}}',
       ),
       ('an integer past 2^53 - 1', '$before"n":9007199254740993,$event}}'),
+      ('a number too large for a double', '$before"n":1e400,$event}}'),
+      (
+        'a whole number written as a fraction',
+        '$before"n":2.0000000000000001,$event}}',
+      ),
     ]) {
       test('$name is malformed', () {
         expect(readSlackDelivery(utf8.encode(text)), isA<SlackMalformed>());
       });
     }
+
+    test('the reason is the decoder\'s, naming nothing the sender wrote', () {
+      for (final (text, cause) in [
+        ('$before"team_id":"T2",$event}}', 'a key named twice'),
+        ('$before"n":1e400,$event}}', 'too large for a double'),
+      ]) {
+        expect(
+          readSlackDelivery(utf8.encode(text)),
+          isA<SlackMalformed>().having(
+            (m) => m.reason,
+            'reason',
+            allOf(
+              startsWith('json body: '),
+              contains(cause),
+              isNot(contains('T2')),
+              isNot(contains('1e400')),
+            ),
+          ),
+        );
+      }
+    });
   });
 
   group('anchoring and the other cases', () {

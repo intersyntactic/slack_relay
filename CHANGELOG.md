@@ -16,6 +16,10 @@
   large for a double (`1e400`), or a fraction written past a double's
   precision whose value is whole (`2.0000000000000001`), is refused 400.
   Slack sends neither.
+- **Changed:** a JSON body or interaction payload the decoder refuses is
+  logged with the decoder's own reason (`json body: a key named twice in
+  one object`), not a fixed list of possible causes. The decoder's reasons
+  name no text the sender wrote.
 
 ## 0.18.1
 

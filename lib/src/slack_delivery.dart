@@ -76,8 +76,8 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   }
   final JsonObject payload;
   if (text.trimLeft().startsWith('{')) {
-    final decoded = _jsonObject(text);
-    if (decoded == null) return const SlackMalformed(_badJson);
+    final (decoded, why) = _jsonObject(text);
+    if (decoded == null) return SlackMalformed('json body: $why');
     payload = decoded;
   } else {
     final fields = _formFields(bytes);
@@ -90,9 +90,9 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
       // An interaction: the form's one field of note holds its JSON. A
       // slash command's form never has a `payload`.
       case {'payload': final String json} when !fields.containsKey('command'):
-        final decoded = _jsonObject(json);
+        final (decoded, why) = _jsonObject(json);
         if (decoded == null) {
-          return const SlackMalformed('interaction payload: $_badJson');
+          return SlackMalformed('interaction payload: $why');
         }
         payload = decoded;
       default:
@@ -139,17 +139,13 @@ SlackDelivery _typed(JsonObject payload) {
   };
 }
 
-const _badJson =
-    'json body is not an object, does not parse, names a key twice, '
-    'has an integer past 2^53 - 1, or nests past 512 levels';
-
-/// [text] as a JSON object, or null for one that isn't, by checked_json's
-/// rules: no repeated key, no unsafe integer, no nesting past 512.
-JsonObject? _jsonObject(String text) {
+/// [text] as a JSON object by checked_json's rules, or null and why not,
+/// in the decoder's words, which repeat nothing the sender wrote.
+(JsonObject?, String) _jsonObject(String text) {
   try {
-    return JsonObject.decode(text);
-  } on FormatException {
-    return null;
+    return (JsonObject.decode(text), '');
+  } on FormatException catch (e) {
+    return (null, e.message);
   }
 }
 
