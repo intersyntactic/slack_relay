@@ -173,10 +173,10 @@ packages:
     dependency: "direct dev"
     description:
       name: is_logbook_format
-      sha256: "23641d7f26436cad747d3ba098804275ad122e8f50fc391c42ca5e5046cfaa1a"
+      sha256: "76a4bb28b868c49f51953760f20201733105c83f862ff93ce197897a90931dde"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.1"
+    version: "0.5.2"
   is_relay:
     dependency: "direct main"
     description:
