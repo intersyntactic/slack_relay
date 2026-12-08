@@ -271,11 +271,35 @@ void main() {
         '$before"team\\u005fid":"T2",$event}}',
       ),
       ('an integer past 2^53 - 1', '$before"n":9007199254740993,$event}}'),
+      ('a number too large for a double', '$before"n":1e400,$event}}'),
+      (
+        'a whole number written as a fraction',
+        '$before"n":2.0000000000000001,$event}}',
+      ),
     ]) {
       test('$name is malformed', () {
         expect(readSlackDelivery(utf8.encode(text)), isA<SlackMalformed>());
       });
     }
+
+    // Exact, so no key, value or offset of the sender's can be in it.
+    test('the reason is the decoder\'s, naming nothing the sender wrote', () {
+      for (final (text, reason) in [
+        (
+          '$before"team_id":"T2",$event}}',
+          'json body: a key named twice in one object',
+        ),
+        (
+          '$before"n":1e400,$event}}',
+          'json body: a number too large for a double',
+        ),
+      ]) {
+        expect(
+          readSlackDelivery(utf8.encode(text)),
+          isA<SlackMalformed>().having((m) => m.reason, 'reason', reason),
+        );
+      }
+    });
   });
 
   group('anchoring and the other cases', () {
@@ -558,14 +582,14 @@ void main() {
     };
     for (final (name, bytes, key) in [
       // A non-string subtype once read as a plain send.
-      ('subtype', eventCallback({...msg, 'subtype': 7}), 'subtype'),
-      ('message text', eventCallback({...msg, 'text': 1}), 'text'),
+      ('subtype', eventCallback({...msg, 'subtype': 7}), 'event.subtype'),
+      ('message text', eventCallback({...msg, 'text': 1}), 'event.text'),
       (
         'channel_type',
         eventCallback({...msg, 'channel_type': 1}),
-        'channel_type',
+        'event.channel_type',
       ),
-      ('event type', eventCallback({...msg, 'type': 5}), 'type'),
+      ('event type', eventCallback({...msg, 'type': 5}), 'event.type'),
       (
         'event',
         json({'type': 'event_callback', 'team_id': 'T1', 'event': 'x'}),
@@ -593,7 +617,7 @@ void main() {
           ...changed,
           'message': {'ts': '1.1', 'text': 1},
         }),
-        'text',
+        'event.message.text',
       ),
       (
         'edited',
@@ -601,7 +625,7 @@ void main() {
           ...changed,
           'message': {'ts': '1.1', 'edited': 'x'},
         }),
-        'edited',
+        'event.message.edited',
       ),
       (
         'previous text of an edit',
@@ -610,7 +634,7 @@ void main() {
           'message': {'ts': '1.1'},
           'previous_message': {'text': 1},
         }),
-        'text',
+        'event.previous_message.text',
       ),
       (
         'previous message of an edit',
@@ -619,7 +643,7 @@ void main() {
           'message': {'ts': '1.1'},
           'previous_message': 'x',
         }),
-        'previous_message',
+        'event.previous_message',
       ),
       (
         'previous text of a delete',
@@ -627,16 +651,20 @@ void main() {
           ...deleted,
           'previous_message': {'text': 1},
         }),
-        'text',
+        'event.previous_message.text',
       ),
-      ('reaction item', eventCallback({...reaction, 'item': 'x'}), 'item'),
+      (
+        'reaction item',
+        eventCallback({...reaction, 'item': 'x'}),
+        'event.item',
+      ),
       (
         'reaction item type',
         eventCallback({
           ...reaction,
           'item': {'type': 3, 'channel': 'C1', 'ts': '1.1'},
         }),
-        'type',
+        'event.item.type',
       ),
       (
         'command text',

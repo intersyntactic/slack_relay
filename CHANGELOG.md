@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.19.0
+
+- **Dependencies:** checked_json ^0.6.0, is_relay ^0.19.0 and
+  is_relayed_event_vocabulary ^0.5.0; is_logbook_client 0.12.0 and
+  is_shapes 0.8.0 come with them. is_relay's, the vocabulary's and the
+  client's libraries are unchanged.
+- **Changed:** a malformed delivery's reason names the field's whole path:
+  `event.thread_ts`, `actions[0].selected_option.value`,
+  `container.is_ephemeral`, where it named the key alone. An action that
+  is not an object is refused as `actions[0]`, and a `selected_option` that
+  is neither null nor an object as `actions[0].selected_option`, each with
+  the same 400 as before.
+- **Stricter, from checked_json 0.6.0:** a JSON body with a number too
+  large for a double (`1e400`), or a fraction written past a double's
+  precision whose value is whole (`2.0000000000000001`), is refused 400.
+  Slack sends neither.
+- **Changed:** a JSON body or interaction payload the decoder refuses is
+  logged with the decoder's own reason (`json body: a key named twice in
+  one object`), not a fixed list of possible causes. The decoder's reasons
+  name no text the sender wrote.
+
 ## 0.18.1
 
 - **Lock:** is_shapes 0.7.1 (was 0.7.0), as every dispatch cutover build

@@ -76,9 +76,12 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   }
   final JsonObject payload;
   if (text.trimLeft().startsWith('{')) {
-    final decoded = _jsonObject(text);
-    if (decoded == null) return const SlackMalformed(_badJson);
-    payload = decoded;
+    // The decoder's refusals repeat nothing the sender wrote.
+    try {
+      payload = JsonObject.decode(text);
+    } on FormatException catch (e) {
+      return SlackMalformed('json body: ${e.message}');
+    }
   } else {
     final fields = _formFields(bytes);
     if (fields == null) {
@@ -90,11 +93,11 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
       // An interaction: the form's one field of note holds its JSON. A
       // slash command's form never has a `payload`.
       case {'payload': final String json} when !fields.containsKey('command'):
-        final decoded = _jsonObject(json);
-        if (decoded == null) {
-          return const SlackMalformed('interaction payload: $_badJson');
+        try {
+          payload = JsonObject.decode(json);
+        } on FormatException catch (e) {
+          return SlackMalformed('interaction payload: ${e.message}');
         }
-        payload = decoded;
       default:
         payload = JsonObject.of(fields);
     }
@@ -103,7 +106,7 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   try {
     return _typed(payload);
   } on JsonFieldException catch (e) {
-    return SlackMalformed('${e.field} is present but not valid');
+    return SlackMalformed('${e.path} is present but not valid');
   }
 }
 
@@ -137,20 +140,6 @@ SlackDelivery _typed(JsonObject payload) {
       'payload type "${payload.stringOrNull('type')}"',
     ),
   };
-}
-
-const _badJson =
-    'json body is not an object, does not parse, names a key twice, '
-    'has an integer past 2^53 - 1, or nests past 512 levels';
-
-/// [text] as a JSON object, or null for one that isn't, by checked_json's
-/// rules: no repeated key, no unsafe integer, no nesting past 512.
-JsonObject? _jsonObject(String text) {
-  try {
-    return JsonObject.decode(text);
-  } on FormatException {
-    return null;
-  }
 }
 
 /// The interaction in [bytes], or null for anything else: the same parse
@@ -286,7 +275,9 @@ T? _parsed<T extends Object>(
   T? Function(String) parse,
 ) => switch (_presentText(json, key)) {
   null => null,
-  final value => parse(value) ?? (throw JsonFieldException(key, 'valid')),
+  final value =>
+    parse(value) ??
+        (throw JsonFieldException.at(json.path.named(key), 'valid')),
 };
 
 /// `team_id`, else `team.id`, else, for an interaction from an org-wide
@@ -660,7 +651,7 @@ SlackDelivery _blockActions(
   if (user == null) {
     return const SlackMalformed('block_actions missing user.id');
   }
-  final wireActions = payload.listOrNull('actions') ?? const [];
+  final wireActions = payload.objectsOrNull('actions') ?? const [];
   if (wireActions.isEmpty) {
     return const SlackMalformed('block_actions has no actions');
   }
@@ -719,11 +710,8 @@ final class _ActionUnreadable extends _BlockActionRead {
   final String reason;
 }
 
-_BlockActionRead _blockAction(Object? element) {
-  final wire = JsonObject.parse(element);
-  if (wire == null) {
-    return const _ActionUnreadable('is not an object');
-  }
+/// Throws [JsonFieldException] for a field that is present but not valid.
+_BlockActionRead _blockAction(JsonObject wire) {
   final actionId = _parsed(wire, 'action_id', SlackActionId.parse);
   final blockId = _parsed(wire, 'block_id', SlackBlockId.parse);
   final type = _parsed(wire, 'type', SlackBlockElementType.parse);
@@ -733,9 +721,7 @@ _BlockActionRead _blockAction(Object? element) {
   final actionTs = _parsed(wire, 'action_ts', SlackTs.parse);
   final action = _blockActionOf(wire, actionId, blockId, type, actionTs);
   return action == null
-      ? const _ActionUnreadable(
-          'selected_option is not null or an object with a string value',
-        )
+      ? const _ActionUnreadable('selected_option has no string value')
       : _ActionRead(action);
 }
 
@@ -762,8 +748,9 @@ enum _CoveredElement {
 }
 
 /// The case for [action], decided by its declared [type] alone; null for
-/// an option element whose `selected_option` is neither null nor an option
-/// with a value.
+/// an option element whose `selected_option` has no string `value`. Throws
+/// [JsonFieldException] when `selected_option` is neither null nor an
+/// object.
 SlackBlockAction? _blockActionOf(
   JsonObject action,
   SlackActionId actionId,
@@ -796,17 +783,16 @@ SlackBlockAction? _blockActionOf(
   // The pick, or null when it was cleared. `has` tells a null, which means
   // cleared, from no key at all.
   if (!action.has('selected_option')) return notCovered;
-  final wireOption = action.raw('selected_option');
-  if (wireOption == null) {
+  final option = action.objectOrNull('selected_option');
+  if (option == null) {
     return SlackOptionCleared(
       actionId: actionId,
       blockId: blockId,
       actionTs: actionTs,
     );
   }
-  final option = JsonObject.parse(wireOption);
-  final value = option?.stringOrNull('value');
-  if (option == null || value == null) return null;
+  final value = option.stringOrNull('value');
+  if (value == null) return null;
   return SlackOptionChosen(
     actionId: actionId,
     blockId: blockId,

@@ -345,7 +345,7 @@ void main() {
         ],
         'selected_option',
       ),
-      ('an action that is no object', ['go'], 'is not an object'),
+      ('an action that is no object', ['go'], 'actions[0] is present'),
     ]) {
       test('$name is malformed, and the reason says which', () {
         expect(
@@ -500,11 +500,11 @@ void main() {
       (
         'shortcut message text',
         messageAction(message: {'ts': '1.1', 'text': 5}),
-        'text',
+        'message.text',
       ),
       ('shortcut message', messageAction(extra: {'message': 'x'}), 'message'),
       ('shortcut channel', messageAction(extra: {'channel': 'C1'}), 'channel'),
-      ('button value', blockActions([button]), 'value'),
+      ('button value', blockActions([button]), 'actions[0].value'),
       (
         'option value',
         blockActions([
@@ -513,14 +513,18 @@ void main() {
             'selected_option': {'value': 5},
           },
         ]),
-        'value',
+        'actions[0].selected_option.value',
       ),
       (
         'option label as a string',
         blockActions([pickedWithTextAsString]),
-        'text',
+        'actions[0].selected_option.text',
       ),
-      ('option label text', blockActions([pickedWithTextOfNumber]), 'text'),
+      (
+        'option label text',
+        blockActions([pickedWithTextOfNumber]),
+        'actions[0].selected_option.text.text',
+      ),
       (
         'is_ephemeral',
         blockActions(
@@ -529,7 +533,7 @@ void main() {
             'container': {'channel_id': 'C1', 'is_ephemeral': 'yes'},
           },
         ),
-        'is_ephemeral',
+        'container.is_ephemeral',
       ),
       ('actions', blockActions([], extra: {'actions': 'x'}), 'actions'),
       ('user', blockActions([picked('claude')], extra: {'user': 'U1'}), 'user'),
