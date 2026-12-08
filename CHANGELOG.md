@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.1
+
+- **Lock:** is_logbook_format 0.5.1, the checked_json 0.6 window's pin.
+  is_logbook_client reaches it at run time. 0.5.1 adds
+  `WriteRefusal.retryLater` and `WriteRefusalReason.retryLater`; parsing
+  is unchanged. No code change.
+
 ## 0.20.0
 
 - **Dependencies:** is_relay ^0.20.0 and is_relayed_event_vocabulary
