@@ -282,23 +282,21 @@ void main() {
       });
     }
 
+    // Exact, so no key, value or offset of the sender's can be in it.
     test('the reason is the decoder\'s, naming nothing the sender wrote', () {
-      for (final (text, cause) in [
-        ('$before"team_id":"T2",$event}}', 'a key named twice'),
-        ('$before"n":1e400,$event}}', 'too large for a double'),
+      for (final (text, reason) in [
+        (
+          '$before"team_id":"T2",$event}}',
+          'json body: a key named twice in one object',
+        ),
+        (
+          '$before"n":1e400,$event}}',
+          'json body: a number too large for a double',
+        ),
       ]) {
         expect(
           readSlackDelivery(utf8.encode(text)),
-          isA<SlackMalformed>().having(
-            (m) => m.reason,
-            'reason',
-            allOf(
-              startsWith('json body: '),
-              contains(cause),
-              isNot(contains('T2')),
-              isNot(contains('1e400')),
-            ),
-          ),
+          isA<SlackMalformed>().having((m) => m.reason, 'reason', reason),
         );
       }
     });

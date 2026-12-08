@@ -76,9 +76,12 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
   }
   final JsonObject payload;
   if (text.trimLeft().startsWith('{')) {
-    final (decoded, why) = _jsonObject(text);
-    if (decoded == null) return SlackMalformed('json body: $why');
-    payload = decoded;
+    // The decoder's refusals repeat nothing the sender wrote.
+    try {
+      payload = JsonObject.decode(text);
+    } on FormatException catch (e) {
+      return SlackMalformed('json body: ${e.message}');
+    }
   } else {
     final fields = _formFields(bytes);
     if (fields == null) {
@@ -90,11 +93,11 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
       // An interaction: the form's one field of note holds its JSON. A
       // slash command's form never has a `payload`.
       case {'payload': final String json} when !fields.containsKey('command'):
-        final (decoded, why) = _jsonObject(json);
-        if (decoded == null) {
-          return SlackMalformed('interaction payload: $why');
+        try {
+          payload = JsonObject.decode(json);
+        } on FormatException catch (e) {
+          return SlackMalformed('interaction payload: ${e.message}');
         }
-        payload = decoded;
       default:
         payload = JsonObject.of(fields);
     }
@@ -137,16 +140,6 @@ SlackDelivery _typed(JsonObject payload) {
       'payload type "${payload.stringOrNull('type')}"',
     ),
   };
-}
-
-/// [text] as a JSON object by checked_json's rules, or null and why not,
-/// in the decoder's words, which repeat nothing the sender wrote.
-(JsonObject?, String) _jsonObject(String text) {
-  try {
-    return (JsonObject.decode(text), '');
-  } on FormatException catch (e) {
-    return (null, e.message);
-  }
 }
 
 /// The interaction in [bytes], or null for anything else: the same parse
