@@ -138,12 +138,15 @@ void main() {
         'absent', () {
       expect(
         readSlackDelivery(message({'thread_ts': 1355517523.000005})),
-        malformedAt('thread_ts'),
+        malformedAt('event.thread_ts'),
       );
-      expect(readSlackDelivery(message({'user': 42})), malformedAt('user'));
+      expect(
+        readSlackDelivery(message({'user': 42})),
+        malformedAt('event.user'),
+      );
       expect(
         readSlackDelivery(message({'bot_id': <String, Object?>{}})),
-        malformedAt('bot_id'),
+        malformedAt('event.bot_id'),
       );
     });
 

@@ -558,14 +558,14 @@ void main() {
     };
     for (final (name, bytes, key) in [
       // A non-string subtype once read as a plain send.
-      ('subtype', eventCallback({...msg, 'subtype': 7}), 'subtype'),
-      ('message text', eventCallback({...msg, 'text': 1}), 'text'),
+      ('subtype', eventCallback({...msg, 'subtype': 7}), 'event.subtype'),
+      ('message text', eventCallback({...msg, 'text': 1}), 'event.text'),
       (
         'channel_type',
         eventCallback({...msg, 'channel_type': 1}),
-        'channel_type',
+        'event.channel_type',
       ),
-      ('event type', eventCallback({...msg, 'type': 5}), 'type'),
+      ('event type', eventCallback({...msg, 'type': 5}), 'event.type'),
       (
         'event',
         json({'type': 'event_callback', 'team_id': 'T1', 'event': 'x'}),
@@ -593,7 +593,7 @@ void main() {
           ...changed,
           'message': {'ts': '1.1', 'text': 1},
         }),
-        'text',
+        'event.message.text',
       ),
       (
         'edited',
@@ -601,7 +601,7 @@ void main() {
           ...changed,
           'message': {'ts': '1.1', 'edited': 'x'},
         }),
-        'edited',
+        'event.message.edited',
       ),
       (
         'previous text of an edit',
@@ -610,7 +610,7 @@ void main() {
           'message': {'ts': '1.1'},
           'previous_message': {'text': 1},
         }),
-        'text',
+        'event.previous_message.text',
       ),
       (
         'previous message of an edit',
@@ -619,7 +619,7 @@ void main() {
           'message': {'ts': '1.1'},
           'previous_message': 'x',
         }),
-        'previous_message',
+        'event.previous_message',
       ),
       (
         'previous text of a delete',
@@ -627,16 +627,20 @@ void main() {
           ...deleted,
           'previous_message': {'text': 1},
         }),
-        'text',
+        'event.previous_message.text',
       ),
-      ('reaction item', eventCallback({...reaction, 'item': 'x'}), 'item'),
+      (
+        'reaction item',
+        eventCallback({...reaction, 'item': 'x'}),
+        'event.item',
+      ),
       (
         'reaction item type',
         eventCallback({
           ...reaction,
           'item': {'type': 3, 'channel': 'C1', 'ts': '1.1'},
         }),
-        'type',
+        'event.item.type',
       ),
       (
         'command text',
