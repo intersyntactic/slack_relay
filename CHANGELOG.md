@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- **Dependencies:** is_relay ^0.20.0 and is_relayed_event_vocabulary
+  ^0.6.0, together. is_relay's library is unchanged. The vocabulary's
+  `EventKey.parse` now takes only 1 to 600 printable ASCII characters;
+  this package never builds an `EventKey`. No code change.
+
 ## 0.19.0
 
 - **Dependencies:** checked_json ^0.6.0, is_relay ^0.19.0 and

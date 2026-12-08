@@ -181,18 +181,18 @@ packages:
     dependency: "direct main"
     description:
       name: is_relay
-      sha256: "798f1c1594b547fe1f350a8cd4d79e8d0714bb5a7f6f19209ec72b363ad614d8"
+      sha256: "82a14e779d2524def62a4ae4ed3ffcff5e98541e388cf27d31c0e447b5531b92"
       url: "https://pub.dev"
     source: hosted
-    version: "0.19.0"
+    version: "0.20.0"
   is_relayed_event_vocabulary:
     dependency: "direct main"
     description:
       name: is_relayed_event_vocabulary
-      sha256: f846e56007ea40f7d734de98c694523a3a727545eda8c4cc5cf1730611f936b4
+      sha256: "0e93f32788901242e57cc565366ddbd1276ff2e7d36fb9d73354812650d6a8be"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.0"
+    version: "0.6.0"
   is_shapes:
     dependency: transitive
     description:

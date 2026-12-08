@@ -181,5 +181,5 @@ Slack's own error messages:
 
 ```yaml
 dependencies:
-  is_slack_relay: ^0.19.0
+  is_slack_relay: ^0.20.0
 ```
