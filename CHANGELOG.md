@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.3
+
+- **Lock:** is_content_id 0.2.1, the checked_json 0.6 window's r2 pin.
+  0.2.1 only adds `BuildId`; the relay doesn't use it, and the kinds it
+  does use are unchanged. No code change.
+
 ## 0.20.2
 
 - **Lock:** is_logbook_format 0.5.2, the checked_json 0.6 window's pin.

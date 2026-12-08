@@ -3,7 +3,7 @@ description: >-
   Slack's part of an is_relay relay: the check of a delivery's signed
   timestamp, HMAC and workspace, and the pure parse of its bytes into a typed
   SlackEvent, shared by the relay and the translator that reads the logbook.
-version: 0.20.2
+version: 0.20.3
 repository: https://github.com/intersyntactic/slack_relay
 
 environment:
