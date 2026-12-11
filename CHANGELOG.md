@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.2
+
+- **Lock:** is_logbook_format 0.5.2 (was 0.5.0), the cutover's pin. 0.5.2
+  adds `retryLater` and three refusal reasons (`take-body`,
+  `take-user-not-sender`, `driver-version-expected-body`), all final; the
+  relay sends neither a `take` nor a `driver-version-expected`, and nothing
+  in its graph switches over the reasons. No code change.
+
 ## 0.18.1
 
 - **Lock:** is_shapes 0.7.1 (was 0.7.0), as every dispatch cutover build
