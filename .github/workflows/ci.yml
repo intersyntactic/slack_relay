@@ -1,0 +1,35 @@
+name: ci
+
+# Analysis and tests against the committed lock, so a run checks the exact
+# versions a release ships. On Linux, where the relay runs, and on macOS,
+# where it is built: the tests talk to a logbook over a Unix socket.
+# intersyntactic/infra deploys a tagged release from source, so nothing here
+# builds an artifact. A manual run can check out an earlier release tag.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag, branch or commit to check (empty for the run's own ref)
+        required: false
+        default: ''
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get --enforce-lockfile
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      - run: dart pub publish --dry-run
