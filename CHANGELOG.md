@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.0
+
+- **Dependencies:** is_relay ^0.21.0 and is_relayed_event_vocabulary
+  ^0.7.0, which put the relay on is_logbook_client 0.13.0 and
+  is_logbook_format ^0.6.0 (the test-only is_logbook_format moves with
+  them). is_relay's `lib/` is unchanged from 0.20.0; is_logbook_client
+  0.13.0 adds one write refusal (`RefusedReadsNotOnTrajectory`), which the
+  relay never triggers since it writes deliveries, not decisions. Breaking
+  only because a package can resolve one is_logbook_format. No code change.
+
 ## 0.20.3
 
 - **Lock:** is_content_id 0.2.1, the checked_json 0.6 window's r2 pin.
