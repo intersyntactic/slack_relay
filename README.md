@@ -1,5 +1,7 @@
 # is_slack_relay
 
+> **Moved.** `is_slack_relay` now lives in [intersyntactic/slack_conversation_connector](https://github.com/intersyntactic/slack_conversation_connector), under `packages/relay`, with this repo's history. This repo is archived, and nothing new lands here.
+
 Slack's part of an [is_relay](https://pub.dev/packages/is_relay) relay: the
 check run on each delivery, and the parse of a delivery's bytes.
 
